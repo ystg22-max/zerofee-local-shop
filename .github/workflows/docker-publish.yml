@@ -56,7 +56,7 @@ jobs:
           docker run -d --name shop-check -p 18772:8080 \
             -e ADMIN_PASSWORD=check-only -e STORE_NAME="Check Shop" \
             -e PI_WALLET_ADDRESS="" -e AUTO_VERIFY=on \
-            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:sha-${GITHUB_SHA::7}
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:18772/health > /tmp/health.json && break
             sleep 2
