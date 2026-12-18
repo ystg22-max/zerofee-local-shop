@@ -151,8 +151,49 @@ def test_usd_product_order():
     truthy("orders.quote_expires_at exists", "quote_expires_at" in order_cols, str(order_cols))
 
 
+def test_old_database_upgrade():
+    """A shop that already sold something must keep its data when it updates."""
+    print("upgrading an existing database")
+    import sqlite3
+    old = Path(tempfile.mkdtemp(prefix="zfshop-old-")) / "shop.db"
+    conn = sqlite3.connect(old)
+    conn.executescript("""
+        CREATE TABLE products (id TEXT PRIMARY KEY, title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '', price_pi REAL NOT NULL DEFAULT 0,
+            kind TEXT NOT NULL DEFAULT 'file', file_name TEXT, file_size INTEGER DEFAULT 0,
+            link_url TEXT, emoji TEXT DEFAULT '📦', accent TEXT DEFAULT 'violet',
+            active INTEGER NOT NULL DEFAULT 1, demo INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE orders (id TEXT PRIMARY KEY, ref TEXT NOT NULL UNIQUE,
+            product_id TEXT NOT NULL, product_title TEXT NOT NULL,
+            amount_pi REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', txid TEXT,
+            memo TEXT NOT NULL, buyer_contact TEXT, order_key TEXT NOT NULL,
+            verify_reason TEXT, created_at TEXT NOT NULL, paid_at TEXT, note TEXT);
+        INSERT INTO products(id,title,price_pi,kind,created_at) VALUES('old','Old product',50,'file','2026-12-01T00:00:00+00:00');
+        INSERT INTO orders(id,ref,product_id,product_title,amount_pi,status,memo,order_key,created_at)
+            VALUES('o1','ZF-OLD111','old','Old product',50,'paid','ZF-OLD111','k','2026-12-01T00:00:00+00:00');
+    """)
+    conn.commit()
+    conn.row_factory = sqlite3.Row
+    store._migrate(conn)  # noqa: SLF001 - the upgrade path itself
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(products)")}
+    ocols = {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
+    truthy("products gained price_mode", "price_mode" in cols, str(cols))
+    truthy("orders gained rate_usd", "rate_usd" in ocols, str(ocols))
+    row = conn.execute("SELECT * FROM products WHERE id='old'").fetchone()
+    check("the old row is still there", row["title"], "Old product")
+    check("old products default to fixed π", row["price_mode"], "pi")
+    check("old orders are untouched", conn.execute(
+        "SELECT amount_pi FROM orders WHERE id='o1'").fetchone()["amount_pi"], 50.0)
+    store._migrate(conn)  # noqa: SLF001 - running twice must be harmless
+    check("migrating twice is safe", len(
+        {r["name"] for r in conn.execute("PRAGMA table_info(products)")}), len(cols))
+    conn.close()
+
+
 def main() -> int:
-    for fn in (test_conversion, test_snapshot_fallback, test_live_fetch, test_usd_product_order):
+    for fn in (test_conversion, test_snapshot_fallback, test_live_fetch,
+               test_usd_product_order, test_old_database_upgrade):
         fn()
     print()
     if failures:
