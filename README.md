@@ -96,7 +96,7 @@ password, **Pi wallet public key**, and network (mainnet / testnet).
 cd work/pi-solohost-app
 pip install -r requirements.txt
 ADMIN_PASSWORD=changeme PI_WALLET_ADDRESS=G... python3 -m app.server
-# http://127.0.0.1:8080
+# then open 127.0.0.1:8080 in your browser
 ```
 
 Data lives in `./data` (SQLite + uploaded files). With Docker it lives in the
