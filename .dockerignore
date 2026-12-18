@@ -1,0 +1,12 @@
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.git
+.github
+evidence
+tests
+scripts/validate_api.py
+__pycache__
+*.pyc
