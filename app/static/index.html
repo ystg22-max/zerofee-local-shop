@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroFee Local Shop</title>
+<meta name="description" content="A self-hosted digital shop that takes Pi, with no platform fee.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="brand"><span class="mark">π</span><span id="storeName">ZeroFee Local Shop</span></div>
+    <div class="topActions">
+      <a class="pill" id="proLink" href="#" target="_blank" rel="noopener">Pro theme &amp; webhook pack</a>
+      <a class="btn ghost" href="/admin">Seller dashboard</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="feeBadge" id="feeBadge">0% platform fee · runs on your own machine</div>
+    <h1 id="tagline">Digital goods, paid in Pi. No platform fee, no middleman.</h1>
+    <p id="heroSub">Every product below is delivered from this computer. Pay in Pi, paste the
+      transaction hash, and a one-time download link is issued the moment the payment checks out.</p>
+  </section>
+
+  <div id="walletWarning" class="panel hidden">
+    <h2>The shop is not ready to take payments yet</h2>
+    <p class="lead">No Pi wallet address is set. Open the <a href="/admin">seller dashboard</a> and add
+      your public key — buyers then see the address and a QR code at checkout.</p>
+  </div>
+
+  <section class="grid" id="products"></section>
+
+  <footer>
+    <div class="banner">
+      <p><strong>Studio Lim AI</strong> — AI shorts, promo reels and product visuals for your shop or channel.</p>
+      <a class="btn" id="studioLink" href="#" target="_blank" rel="noopener">Free 15-second sample</a>
+    </div>
+    <div class="footRow">
+      <span>Self-hosted · payments verified on Pi Horizon · no accounts, no tracking</span>
+      <span><a id="storeLink" href="#" target="_blank" rel="noopener">Store</a> ·
+        <a id="supportLink" href="#" target="_blank" rel="noopener">Tip the creator</a></span>
+    </div>
+  </footer>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true">
+    <span class="close" id="modalClose">×</span>
+    <h2 id="mTitle">Checkout</h2>
+    <p class="lead" id="mSub"></p>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<script type="module" src="/static/store.js"></script>
+</body>
+</html>

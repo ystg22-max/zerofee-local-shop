@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seller dashboard — ZeroFee Local Shop</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="brand"><span class="mark">π</span><span>Seller dashboard</span></div>
+    <div class="topActions">
+      <a class="btn ghost" href="/" target="_blank" rel="noopener">View shop ↗</a>
+      <button class="btn ghost hidden" id="logout">Sign out</button>
+    </div>
+  </header>
+
+  <section class="panel" id="loginPanel">
+    <h2>Sign in</h2>
+    <p class="lead">The password is the one set in the app's install form
+      (<span class="mono">ADMIN_PASSWORD</span>).</p>
+    <form id="loginForm">
+      <label class="field"><span>Admin password</span>
+        <input type="password" id="pw" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p class="err hidden" id="loginErr"></p>
+    </form>
+  </section>
+
+  <div id="dash" class="hidden">
+    <div class="tabs">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="products">Products</button>
+      <button data-tab="orders">Orders</button>
+      <button data-tab="settings">Settings</button>
+    </div>
+
+    <!-- overview -->
+    <section data-panel="overview">
+      <div class="stats" id="stats"></div>
+      <div class="panel">
+        <h2>Recent orders</h2>
+        <table><thead><tr><th>Ref</th><th>Product</th><th class="tRight">π</th><th>Status</th><th>When</th></tr></thead>
+          <tbody id="recentOrders"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>Activity</h2>
+        <table><thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
+          <tbody id="events"></tbody></table>
+      </div>
+    </section>
+
+    <!-- products -->
+    <section data-panel="products" class="hidden">
+      <div class="panel">
+        <h2 id="prodFormTitle">Add a product</h2>
+        <form id="prodForm">
+          <input type="hidden" id="pId">
+          <div class="row">
+            <label class="field"><span>Title</span><input id="pTitle" required maxlength="120"></label>
+            <label class="field"><span>Price in π</span><input id="pPrice" type="number" min="0" step="0.01" value="10"></label>
+          </div>
+          <label class="field"><span>Description</span><textarea id="pDesc" maxlength="2000"></textarea></label>
+          <div class="row">
+            <label class="field"><span>Delivery</span>
+              <select id="pKind">
+                <option value="file">Local file (one-time download)</option>
+                <option value="link">External link (Gumroad, Drive, …)</option>
+              </select></label>
+            <label class="field"><span>Emoji on the card</span><input id="pEmoji" maxlength="4" value="📦"></label>
+          </div>
+          <label class="field" id="linkRow"><span>External URL</span>
+            <input id="pLink" placeholder="https://…"></label>
+          <label class="field" id="fileRow"><span>Product file (uploaded to this machine)</span>
+            <input type="file" id="pFile"></label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:8px">
+            <input type="checkbox" id="pActive" checked style="width:auto"> <span>Visible in the shop</span>
+          </label>
+          <button class="btn primary" type="submit">Save product</button>
+          <button class="btn ghost" type="button" id="resetProd">Clear form</button>
+          <span class="ok hidden" id="prodMsg">Saved</span>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>Catalogue</h2>
+        <table><thead><tr><th>Product</th><th class="tRight">π</th><th>Kind</th><th>File</th><th>Live</th><th></th></tr></thead>
+          <tbody id="prodRows"></tbody></table>
+      </div>
+    </section>
+
+    <!-- orders -->
+    <section data-panel="orders" class="hidden">
+      <div class="panel">
+        <h2>Orders</h2>
+        <p class="lead">Payment is verified on Pi Horizon automatically. If the buyer's transfer
+          cannot be matched (wrong memo, offline node), approve it here by hand.</p>
+        <table><thead><tr><th>Ref</th><th>Product</th><th class="tRight">π</th><th>Status</th><th>TXID</th><th>When</th><th></th></tr></thead>
+          <tbody id="orderRows"></tbody></table>
+      </div>
+    </section>
+
+    <!-- settings -->
+    <section data-panel="settings" class="hidden">
+      <div class="panel">
+        <h2>Store settings</h2>
+        <form id="setForm">
+          <div class="row">
+            <label class="field"><span>Store name</span><input id="sName"></label>
+            <label class="field"><span>Tagline</span><input id="sTag"></label>
+          </div>
+          <label class="field"><span>Pi wallet public key (payment address)</span>
+            <input id="sWallet" class="mono" placeholder="G…"></label>
+          <div class="row">
+            <label class="field"><span>Horizon network</span>
+              <select id="sHorizon"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select></label>
+            <label class="field"><span>Download link lifetime (hours)</span>
+              <input id="sTtl" type="number" min="0.25" step="0.25"></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>π → USD rate (for the ≈ price)</span><input id="sUsd" type="number" step="0.0001"></label>
+            <label class="field"><span>Auto-verify payments</span>
+              <select id="sAuto"><option value="on">On — check Horizon on every TXID</option>
+              <option value="off">Off — manual approval only</option></select></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>Pro pack URL</span><input id="sPro"></label>
+            <label class="field"><span>Tip jar URL</span><input id="sSupport"></label>
+          </div>
+          <label class="field"><span>Studio banner URL</span><input id="sStudio"></label>
+          <button class="btn primary" type="submit">Save settings</button>
+          <span class="ok hidden" id="setMsg">Saved</span>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>Where your money goes</h2>
+        <p class="lead">Payments arrive directly in the wallet above as Pi. This app never holds funds
+          and never takes a cut — the only fee is whatever the Pi network charges for the transfer itself.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/static/admin.js"></script>
+</body>
+</html>

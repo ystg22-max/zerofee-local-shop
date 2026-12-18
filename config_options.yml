@@ -1,0 +1,105 @@
+# config_options.yml — the install form SoloHost renders for ZeroFee Local Shop.
+# Each field's "name" is the .env key written on install, and is the exact
+# environment variable the app reads. Everything here can also be changed later
+# in the seller dashboard.
+title: ZeroFee Local Shop
+eyebrow: SoloHost app
+description: >-
+  Your own digital shop, running on this computer. Sell files for Pi with no
+  platform fee: the buyer pays your wallet, paste the transaction hash, and a
+  one-time download link is issued automatically.
+footer_hint: >-
+  Payments go straight to your Pi wallet. This app never holds funds and takes
+  no commission. Have your wallet's public key (starts with G) ready.
+output_file: .env
+after_save: >-
+  Saved. The shop restarts with these settings — open the dashboard to add
+  products and check your wallet address.
+fixed_values:
+  - name: PI_OPERATOR
+    detect: pi_username
+fields:
+  - name: STORE_NAME
+    label: Store name
+    type: text
+    default: "ZeroFee Local Shop"
+    help: Shown at the top of your shop and in the browser tab.
+    env_comment: Public name of the shop.
+  - name: ADMIN_PASSWORD
+    label: Dashboard password
+    type: password
+    required: true
+    preserve_if_blank: true
+    help: >-
+      You will need this to open the seller dashboard (products, orders,
+      wallet). Keep it somewhere safe — it is stored only on this machine.
+    env_comment: Password for /admin. Never sent anywhere.
+  - name: PI_WALLET_ADDRESS
+    label: Pi wallet public key
+    type: text
+    help: >-
+      The address buyers pay. In Pi Browser open Wallet, choose your wallet and
+      copy the public key (starts with G). You can also paste it later in the
+      dashboard.
+    env_comment: Where Pi payments for your products arrive.
+  - name: PI_HORIZON
+    label: Payment network
+    type: select
+    default: mainnet
+    options:
+      - value: mainnet
+        label: Pi Mainnet — real payments
+      - value: testnet
+        label: Pi Testnet — try it with test Pi first
+    help: Testnet is the safe place to rehearse the whole flow before going live.
+  - name: PI_PRICE_USD
+    label: Pi price in USD (for the ≈ price tag)
+    type: text
+    default: "0.0504"
+    help: Used only to show an approximate dollar price next to π. Update it whenever you like.
+    env_comment: Reference rate; no price feed is called.
+  - name: CURRENCY_MODE
+    label: Price display
+    type: select
+    default: both
+    options:
+      - value: both
+        label: Show π and ≈ USD
+      - value: pi
+        label: Show π only
+      - value: usd
+        label: Show ≈ USD too, for international buyers
+    help: Prices are always charged in π; this only changes how they are shown.
+  - name: AUTO_VERIFY
+    label: Verify payments automatically
+    type: select
+    default: "on"
+    options:
+      - value: "on"
+        label: On — check Pi Horizon when a buyer submits a hash
+      - value: "off"
+        label: Off — I will approve every order by hand
+    help: >-
+      Automatic verification asks Pi's public Horizon API whether the transfer
+      really reached your wallet. If it cannot be reached, orders wait for your
+      approval instead of failing.
+  - name: DOWNLOAD_TTL_HOURS
+    label: Download link lifetime (hours)
+    type: text
+    default: "24"
+    help: How long a buyer's one-time link stays valid before it expires.
+  - name: PRO_PACK_URL
+    label: Pro pack link
+    type: text
+    default: "https://studiolimai.gumroad.com"
+    help: The upgrade button in the shop header — custom themes and the webhook pack.
+  - name: SUPPORT_URL
+    label: Tip jar link
+    type: text
+    default: "https://ko-fi.com/studiolimai"
+    help: Where the "tip the creator" link in the footer goes.
+  - name: STUDIO_URL
+    label: Banner link
+    type: text
+    default: "https://www.fiverr.com/s/p3lgwDR"
+    help: The footer banner — AI shorts and promo reels.

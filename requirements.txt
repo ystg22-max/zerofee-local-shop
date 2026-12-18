@@ -1,0 +1,4 @@
+# Runtime dependencies — just the QR encoder.
+# Everything else (HTTP server, SQLite, Horizon client, templating) is the
+# Python standard library, so the image stays small and starts in milliseconds.
+qrcode==8.3.1

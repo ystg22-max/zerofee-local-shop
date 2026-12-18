@@ -1,0 +1,48 @@
+# docker-compose.yml — ZeroFee Local Shop for Pi Desktop / SoloHost.
+#
+# Paste this into SoloHost's "docker-compose" field and config_options.yml into
+# the other field when you create the app. There is no folder or zip to upload.
+#
+# Before pasting: replace OWNER with your GitHub user or organisation
+#   (./set-owner.sh your-github-name does it, and re-validates the package).
+services:
+  shop:
+    # Pinned public image, built by .github/workflows/docker-publish.yml
+    image: ghcr.io/ystg22-max/zerofee-local-shop:1.0.0
+    restart: unless-stopped
+    labels:
+      # Required: tells Pi Desktop which service to surface and embed.
+      pi.ui.primary: "true"
+    ports:
+      # Loopback only: 127.0.0.1:HOST:CONTAINER  (host 18772 -> app 8080)
+      - "127.0.0.1:18772:8080"
+    environment:
+      # Every ${VAR} here is a field in config_options.yml.
+      STORE_NAME: '${STORE_NAME}'
+      ADMIN_PASSWORD: '${ADMIN_PASSWORD}'
+      PI_WALLET_ADDRESS: '${PI_WALLET_ADDRESS}'
+      PI_HORIZON: '${PI_HORIZON}'
+      PI_PRICE_USD: '${PI_PRICE_USD}'
+      CURRENCY_MODE: '${CURRENCY_MODE}'
+      AUTO_VERIFY: '${AUTO_VERIFY}'
+      DOWNLOAD_TTL_HOURS: '${DOWNLOAD_TTL_HOURS}'
+      PRO_PACK_URL: '${PRO_PACK_URL}'
+      SUPPORT_URL: '${SUPPORT_URL}'
+      STUDIO_URL: '${STUDIO_URL}'
+      PI_OPERATOR: '${PI_OPERATOR}'
+    volumes:
+      # Products, orders and download tokens survive restarts and reinstalls.
+      - shop_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 8s
+      retries: 3
+
+volumes:
+  shop_data:
