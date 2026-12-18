@@ -33,7 +33,7 @@ DEFAULTS: Dict[str, str] = {
     "pi_usd": "0.0504",
     "currency": "both",
     "auto_verify": "on",
-    "pro_url": "https://studiolimai.gumroad.com",
+    "pro_url": "https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack",
     "support_url": "https://ko-fi.com/studiolimai",
     "studio_url": "https://www.fiverr.com/s/p3lgwDR",
     "operator": "",

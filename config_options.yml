@@ -94,8 +94,8 @@ fields:
   - name: PRO_PACK_URL
     label: Pro pack link
     type: text
-    default: "https://studiolimai.gumroad.com"
-    help: The upgrade button in the shop header — custom themes and the webhook pack.
+    default: "https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack"
+    help: The upgrade button in the shop header — ZeroFee Local Shop Pro Pack ($12 add-on kit).
   - name: SUPPORT_URL
     label: Tip jar link
     type: text

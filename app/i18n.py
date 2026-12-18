@@ -43,7 +43,7 @@ EN: Dict[str, str] = {
     # ---- document / storefront shell
     "meta.title": "ZeroFee Local Shop — sell digital goods for Pi",
     "meta.description": "A self-hosted digital shop that takes Pi, with no platform fee.",
-    "nav.pro": "Pro theme & webhook pack",
+    "nav.pro": "ZeroFee Pro Pack — templates & kits",
     "nav.dashboard": "Seller dashboard",
     "nav.viewShop": "View shop ↗",
     "nav.lang": "Language",
@@ -268,7 +268,7 @@ EN: Dict[str, str] = {
 KO: Dict[str, str] = {
     "meta.title": "ZeroFee Local Shop — Pi로 파는 디지털 상품",
     "meta.description": "플랫폼 수수료 없이 Pi로 판매하는 셀프 호스팅 디지털 상점.",
-    "nav.pro": "프로 테마·웹훅 팩",
+    "nav.pro": "제로피 프로 팩 — 템플릿·키트",
     "nav.dashboard": "판매자 대시보드",
     "nav.viewShop": "상점 보기 ↗",
     "nav.lang": "언어",
@@ -483,7 +483,7 @@ KO: Dict[str, str] = {
 JA: Dict[str, str] = {
     "meta.title": "ZeroFee Local Shop — Piでデジタル商品を販売",
     "meta.description": "プラットフォーム手数料なしでPiを受け取るセルフホスト型デジタルショップ。",
-    "nav.pro": "プロテーマ＆Webhookパック",
+    "nav.pro": "ZeroFee プロパック — テンプレート＆キット",
     "nav.dashboard": "販売者ダッシュボード",
     "nav.viewShop": "ショップを見る ↗",
     "nav.lang": "言語",
@@ -700,7 +700,7 @@ JA: Dict[str, str] = {
 ZH: Dict[str, str] = {
     "meta.title": "ZeroFee Local Shop — 用 Pi 出售数字商品",
     "meta.description": "自托管的数字商店，用 Pi 收款，不收平台手续费。",
-    "nav.pro": "专业主题与 Webhook 包",
+    "nav.pro": "ZeroFee 专业包 — 模板与工具包",
     "nav.dashboard": "卖家后台",
     "nav.viewShop": "查看店铺 ↗",
     "nav.lang": "语言",
@@ -907,7 +907,7 @@ ZH: Dict[str, str] = {
 ES: Dict[str, str] = {
     "meta.title": "ZeroFee Local Shop — vende productos digitales con Pi",
     "meta.description": "Una tienda digital autoalojada que acepta Pi, sin comisión de plataforma.",
-    "nav.pro": "Tema Pro y pack de webhooks",
+    "nav.pro": "ZeroFee Pro Pack — plantillas y kits",
     "nav.dashboard": "Panel del vendedor",
     "nav.viewShop": "Ver tienda ↗",
     "nav.lang": "Idioma",

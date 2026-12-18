@@ -104,7 +104,7 @@ def main() -> int:
         "CURRENCY_MODE": "both",
         "AUTO_VERIFY": "on",
         "DOWNLOAD_TTL_HOURS": "24",
-        "PRO_PACK_URL": "https://studiolimai.gumroad.com",
+        "PRO_PACK_URL": "https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack",
         "SUPPORT_URL": "https://ko-fi.com/studiolimai",
         "STUDIO_URL": "https://www.fiverr.com/s/p3lgwDR",
         "PI_OPERATOR": "limtaesun5",
