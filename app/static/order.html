@@ -9,11 +9,14 @@
 </head>
 <body>
 <main class="shell narrow">
-  <div class="brand small"><span class="mark">π</span><a href="/" id="storeName">ZeroFee Local Shop</a></div>
+  <div class="deliveryTop">
+    <div class="brand small"><span class="mark">π</span><a href="/" id="storeName">ZeroFee Local Shop</a></div>
+    <div class="langSwitch" id="langSwitch" role="group"><span class="globe" aria-hidden="true">🌐</span></div>
+  </div>
   <section class="panel" id="order">
-    <h1>Loading your order…</h1>
+    <h1 id="orderLoading" data-i18n="order.loading">Loading your order…</h1>
   </section>
-  <p class="micro">Keep this page's address — it is the only way back to your order without an account.</p>
+  <p class="micro" data-i18n="order.keep">Keep this page's address — it is the only way back to your order without an account.</p>
 </main>
 <script type="module" src="/static/order.js"></script>
 </body>

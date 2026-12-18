@@ -38,7 +38,6 @@ DEFAULTS: Dict[str, str] = {
     "studio_url": "https://www.fiverr.com/s/p3lgwDR",
     "operator": "",
 }
-
 MASKED_WALLET = "G..."  # only used for validation messages
 
 
@@ -134,6 +133,31 @@ def init() -> None:
         if not row:
             _seed(conn)
             conn.execute("INSERT INTO settings(key, value) VALUES ('seeded', '1')")
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add the columns later versions need, in place, without losing data.
+
+    price_mode / price_usd on products let a product be priced in USD and
+    converted at the live rate; rate_usd / quote_expires_at on orders keep the
+    quote the buyer was given.
+    """
+    wanted = {
+        "products": {
+            "price_mode": "TEXT NOT NULL DEFAULT 'pi'",   # pi | usd
+            "price_usd": "REAL NOT NULL DEFAULT 0",
+        },
+        "orders": {
+            "rate_usd": "REAL",
+            "quote_expires_at": "TEXT",
+        },
+    }
+    for table, columns in wanted.items():
+        have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, decl in columns.items():
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
 
 def _env_default(key: str, env_name: str) -> Optional[str]:
@@ -294,6 +318,11 @@ def save_product(data: Dict[str, Any]) -> Dict[str, Any]:
     pid = (data.get("id") or "").strip() or _slug(data.get("title", "product"))
     title = (data.get("title") or "Untitled product").strip()[:120]
     price = max(0.0, float(data.get("price_pi") or 0))
+    mode = "usd" if data.get("price_mode") == "usd" else "pi"
+    price_usd = max(0.0, float(data.get("price_usd") or 0))
+    if mode == "usd" and price_usd <= 0 and price > 0:
+        # Switching to USD without a dollar price yet: keep the same figure.
+        price_usd = price
     kind = "link" if data.get("kind") == "link" else "file"
     created = iso(now())
     with _connect() as conn:
@@ -301,20 +330,21 @@ def save_product(data: Dict[str, Any]) -> Dict[str, Any]:
         if existing:
             conn.execute(
                 "UPDATE products SET title=?, description=?, price_pi=?, kind=?, link_url=?,"
-                " emoji=?, accent=?, active=? WHERE id=?",
+                " emoji=?, accent=?, active=?, price_mode=?, price_usd=? WHERE id=?",
                 (title, (data.get("description") or "")[:2000], price, kind,
                  (data.get("link_url") or "").strip()[:500], (data.get("emoji") or "📦")[:8],
-                 (data.get("accent") or "violet")[:16], 1 if data.get("active", True) else 0, pid),
+                 (data.get("accent") or "violet")[:16], 1 if data.get("active", True) else 0,
+                 mode, price_usd, pid),
             )
         else:
             conn.execute(
                 "INSERT INTO products(id,title,description,price_pi,kind,file_name,file_size,"
-                "link_url,emoji,accent,active,demo,created_at,sort) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "link_url,emoji,accent,active,demo,created_at,sort,price_mode,price_usd) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, title, (data.get("description") or "")[:2000], price, kind, None, 0,
                  (data.get("link_url") or "").strip()[:500], (data.get("emoji") or "📦")[:8],
                  (data.get("accent") or "violet")[:16], 1 if data.get("active", True) else 0,
-                 0, created, int(data.get("sort") or 0)),
+                 0, created, int(data.get("sort") or 0), mode, price_usd),
             )
     return get_product(pid)  # type: ignore[return-value]
 
@@ -358,35 +388,61 @@ def usd_value(amount_pi: float, pi_usd: float) -> float:
     return round(float(amount_pi) * float(pi_usd or 0), 2)
 
 
-def create_order(product_id: str, buyer_contact: str = "", txid: str = "") -> Dict[str, Any]:
+def price_in_pi(product: Dict[str, Any], rate_usd: float = 0.0) -> float:
+    """What this product costs right now, in π.
+
+    A product priced in USD follows the live rate; one priced in π is fixed.
+    """
+    if not product:
+        return 0.0
+    mode = product.get("price_mode") or "pi"
+    if mode == "usd":
+        usd = float(product.get("price_usd") or 0)
+        rate = float(rate_usd or 0)
+        if usd <= 0:
+            return 0.0
+        if rate <= 0:
+            # No rate to convert with: fall back to the stored π figure.
+            return round(float(product.get("price_pi") or 0), 4)
+        return round(usd / rate, 2)
+    return round(float(product.get("price_pi") or 0), 4)
+
+
+def create_order(product_id: str, buyer_contact: str = "", txid: str = "",
+                 rate_usd: float = 0.0) -> Dict[str, Any]:
     product = get_product(product_id)
     if not product or not product["active"]:
         raise ValueError("product_unavailable")
-    settings = get_settings()
+    amount = price_in_pi(product, rate_usd)
     ref = _ref()
     while _ref_exists(ref):
         ref = _ref()
+    quote_until = iso(now() + timedelta(minutes=15))
     order = {
         "id": secrets.token_hex(8),
         "ref": ref,
         "product_id": product["id"],
         "product_title": product["title"],
-        "amount_pi": round(float(product["price_pi"]), 4),
-        "status": "pending" if float(product["price_pi"]) > 0 else "paid",
+        "amount_pi": amount,
+        "status": "pending" if amount > 0 else "paid",
         "txid": (txid or "").strip()[:120] or None,
         "memo": ref,
         "buyer_contact": (buyer_contact or "").strip()[:160] or None,
         "order_key": secrets.token_urlsafe(12),
         "created_at": iso(now()),
-        "paid_at": iso(now()) if float(product["price_pi"]) <= 0 else None,
+        "paid_at": iso(now()) if amount <= 0 else None,
+        "rate_usd": round(float(rate_usd or 0), 6) or None,
+        "quote_expires_at": quote_until,
     }
     with _connect() as conn:
         conn.execute(
             "INSERT INTO orders(id,ref,product_id,product_title,amount_pi,status,txid,memo,"
-            "buyer_contact,order_key,created_at,paid_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "buyer_contact,order_key,created_at,paid_at,rate_usd,quote_expires_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (order["id"], order["ref"], order["product_id"], order["product_title"],
              order["amount_pi"], order["status"], order["txid"], order["memo"],
-             order["buyer_contact"], order["order_key"], order["created_at"], order["paid_at"]),
+             order["buyer_contact"], order["order_key"], order["created_at"], order["paid_at"],
+             order["rate_usd"], order["quote_expires_at"]),
         )
     _event("order_created", f"{ref} {product['title']} {order['amount_pi']}π")
     if order["status"] == "paid":

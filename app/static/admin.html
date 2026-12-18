@@ -10,44 +10,48 @@
 <body>
 <main class="shell">
   <header class="top">
-    <div class="brand"><span class="mark">π</span><span>Seller dashboard</span></div>
+    <div class="brand"><span class="mark">π</span><span data-i18n="admin.brand">Seller dashboard</span></div>
     <div class="topActions">
-      <a class="btn ghost" href="/" target="_blank" rel="noopener">View shop ↗</a>
-      <button class="btn ghost hidden" id="logout">Sign out</button>
+      <div class="langSwitch" id="langSwitch" role="group"><span class="globe" aria-hidden="true">🌐</span></div>
+      <a class="btn ghost" href="/" target="_blank" rel="noopener" data-i18n="nav.viewShop">View shop ↗</a>
+      <button class="btn ghost hidden" id="logout" data-i18n="admin.signOut">Sign out</button>
     </div>
   </header>
 
   <section class="panel" id="loginPanel">
-    <h2>Sign in</h2>
-    <p class="lead">The password is the one set in the app's install form
+    <h2 data-i18n="admin.signIn">Sign in</h2>
+    <p class="lead" data-i18n-html="admin.signInLead">The password is the one set in the app's install form
       (<span class="mono">ADMIN_PASSWORD</span>).</p>
     <form id="loginForm">
-      <label class="field"><span>Admin password</span>
+      <label class="field"><span data-i18n="admin.password">Admin password</span>
         <input type="password" id="pw" autocomplete="current-password" required></label>
-      <button class="btn primary" type="submit">Sign in</button>
+      <button class="btn primary" type="submit" data-i18n="admin.signIn">Sign in</button>
       <p class="err hidden" id="loginErr"></p>
     </form>
   </section>
 
   <div id="dash" class="hidden">
     <div class="tabs">
-      <button data-tab="overview" class="on">Overview</button>
-      <button data-tab="products">Products</button>
-      <button data-tab="orders">Orders</button>
-      <button data-tab="settings">Settings</button>
+      <button data-tab="overview" class="on" data-i18n="admin.tab.overview">Overview</button>
+      <button data-tab="products" data-i18n="admin.tab.products">Products</button>
+      <button data-tab="orders" data-i18n="admin.tab.orders">Orders</button>
+      <button data-tab="settings" data-i18n="admin.tab.settings">Settings</button>
     </div>
 
     <!-- overview -->
     <section data-panel="overview">
       <div class="stats" id="stats"></div>
       <div class="panel">
-        <h2>Recent orders</h2>
-        <table><thead><tr><th>Ref</th><th>Product</th><th class="tRight">π</th><th>Status</th><th>When</th></tr></thead>
+        <h2 data-i18n="admin.recentOrders">Recent orders</h2>
+        <table><thead><tr><th data-i18n="admin.col.ref">Ref</th><th data-i18n="admin.col.product">Product</th>
+            <th class="tRight" data-i18n="admin.col.pi">π</th><th data-i18n="admin.col.status">Status</th>
+            <th data-i18n="admin.col.when">When</th></tr></thead>
           <tbody id="recentOrders"></tbody></table>
       </div>
       <div class="panel">
-        <h2>Activity</h2>
-        <table><thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
+        <h2 data-i18n="admin.activity">Activity</h2>
+        <table><thead><tr><th data-i18n="admin.col.when">When</th><th data-i18n="admin.col.event">Event</th>
+            <th data-i18n="admin.col.detail">Detail</th></tr></thead>
           <tbody id="events"></tbody></table>
       </div>
     </section>
@@ -55,37 +59,48 @@
     <!-- products -->
     <section data-panel="products" class="hidden">
       <div class="panel">
-        <h2 id="prodFormTitle">Add a product</h2>
+        <h2 id="prodFormTitle" data-i18n="admin.addProduct">Add a product</h2>
         <form id="prodForm">
           <input type="hidden" id="pId">
           <div class="row">
-            <label class="field"><span>Title</span><input id="pTitle" required maxlength="120"></label>
-            <label class="field"><span>Price in π</span><input id="pPrice" type="number" min="0" step="0.01" value="10"></label>
-          </div>
-          <label class="field"><span>Description</span><textarea id="pDesc" maxlength="2000"></textarea></label>
-          <div class="row">
-            <label class="field"><span>Delivery</span>
-              <select id="pKind">
-                <option value="file">Local file (one-time download)</option>
-                <option value="link">External link (Gumroad, Drive, …)</option>
+            <label class="field"><span data-i18n="admin.f.title">Title</span><input id="pTitle" required maxlength="120"></label>
+            <label class="field"><span data-i18n="admin.f.priceMode">Pricing</span>
+              <select id="pMode">
+                <option value="pi" data-i18n="admin.f.modePi">Fixed π — the buyer always pays this amount</option>
+                <option value="usd" data-i18n="admin.f.modeUsd">USD price — π is converted at the live rate</option>
               </select></label>
-            <label class="field"><span>Emoji on the card</span><input id="pEmoji" maxlength="4" value="📦"></label>
           </div>
-          <label class="field" id="linkRow"><span>External URL</span>
+          <div class="row">
+            <label class="field" id="piPriceRow"><span data-i18n="admin.f.price">Price in π</span><input id="pPrice" type="number" min="0" step="0.01" value="10"></label>
+            <label class="field" id="usdPriceRow"><span data-i18n="admin.f.priceUsd">Price in USD ($)</span><input id="pUsd" type="number" min="0" step="0.01" value="10"></label>
+          </div>
+          <p class="micro" id="ratePreview"></p>
+          <label class="field"><span data-i18n="admin.f.description">Description</span><textarea id="pDesc" maxlength="2000"></textarea></label>
+          <div class="row">
+            <label class="field"><span data-i18n="admin.f.delivery">Delivery</span>
+              <select id="pKind">
+                <option value="file" data-i18n="admin.f.deliveryFile">Local file (one-time download)</option>
+                <option value="link" data-i18n="admin.f.deliveryLink">External link (Gumroad, Drive, …)</option>
+              </select></label>
+            <label class="field"><span data-i18n="admin.f.emoji">Emoji on the card</span><input id="pEmoji" maxlength="4" value="📦"></label>
+          </div>
+          <label class="field" id="linkRow"><span data-i18n="admin.f.url">External URL</span>
             <input id="pLink" placeholder="https://…"></label>
-          <label class="field" id="fileRow"><span>Product file (uploaded to this machine)</span>
+          <label class="field" id="fileRow"><span data-i18n="admin.f.file">Product file (uploaded to this machine)</span>
             <input type="file" id="pFile"></label>
           <label class="field" style="flex-direction:row;align-items:center;gap:8px">
-            <input type="checkbox" id="pActive" checked style="width:auto"> <span>Visible in the shop</span>
+            <input type="checkbox" id="pActive" checked style="width:auto"> <span data-i18n="admin.f.visible">Visible in the shop</span>
           </label>
-          <button class="btn primary" type="submit">Save product</button>
-          <button class="btn ghost" type="button" id="resetProd">Clear form</button>
-          <span class="ok hidden" id="prodMsg">Saved</span>
+          <button class="btn primary" type="submit" data-i18n="admin.save">Save product</button>
+          <button class="btn ghost" type="button" id="resetProd" data-i18n="admin.clear">Clear form</button>
+          <span class="ok hidden" id="prodMsg" data-i18n="admin.saved">Saved</span>
         </form>
       </div>
       <div class="panel">
-        <h2>Catalogue</h2>
-        <table><thead><tr><th>Product</th><th class="tRight">π</th><th>Kind</th><th>File</th><th>Live</th><th></th></tr></thead>
+        <h2 data-i18n="admin.catalogue">Catalogue</h2>
+        <table><thead><tr><th data-i18n="admin.col.product">Product</th>
+            <th class="tRight" data-i18n="admin.col.pi">π</th><th data-i18n="admin.f.delivery">Delivery</th>
+            <th data-i18n="admin.col.file">File</th><th data-i18n="admin.col.live">Live</th><th></th></tr></thead>
           <tbody id="prodRows"></tbody></table>
       </div>
     </section>
@@ -93,10 +108,12 @@
     <!-- orders -->
     <section data-panel="orders" class="hidden">
       <div class="panel">
-        <h2>Orders</h2>
-        <p class="lead">Payment is verified on Pi Horizon automatically. If the buyer's transfer
+        <h2 data-i18n="admin.orders">Orders</h2>
+        <p class="lead" data-i18n="admin.ordersLead">Payment is verified on Pi Horizon automatically. If the buyer's transfer
           cannot be matched (wrong memo, offline node), approve it here by hand.</p>
-        <table><thead><tr><th>Ref</th><th>Product</th><th class="tRight">π</th><th>Status</th><th>TXID</th><th>When</th><th></th></tr></thead>
+        <table><thead><tr><th data-i18n="admin.col.ref">Ref</th><th data-i18n="admin.col.product">Product</th>
+            <th class="tRight" data-i18n="admin.col.pi">π</th><th data-i18n="admin.col.status">Status</th>
+            <th>TXID</th><th data-i18n="admin.col.when">When</th><th></th></tr></thead>
           <tbody id="orderRows"></tbody></table>
       </div>
     </section>
@@ -104,38 +121,39 @@
     <!-- settings -->
     <section data-panel="settings" class="hidden">
       <div class="panel">
-        <h2>Store settings</h2>
+        <h2 data-i18n="admin.settings">Store settings</h2>
         <form id="setForm">
           <div class="row">
-            <label class="field"><span>Store name</span><input id="sName"></label>
-            <label class="field"><span>Tagline</span><input id="sTag"></label>
+            <label class="field"><span data-i18n="admin.storeName">Store name</span><input id="sName"></label>
+            <label class="field"><span data-i18n="admin.tagline">Tagline</span><input id="sTag"></label>
           </div>
-          <label class="field"><span>Pi wallet public key (payment address)</span>
+          <label class="field"><span data-i18n="admin.walletKey">Pi wallet public key (payment address)</span>
             <input id="sWallet" class="mono" placeholder="G…"></label>
           <div class="row">
-            <label class="field"><span>Horizon network</span>
-              <select id="sHorizon"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select></label>
-            <label class="field"><span>Download link lifetime (hours)</span>
+            <label class="field"><span data-i18n="admin.horizonNetwork">Horizon network</span>
+              <select id="sHorizon"><option value="mainnet" data-i18n="admin.mainnet">Mainnet</option>
+                <option value="testnet" data-i18n="admin.testnet">Testnet</option></select></label>
+            <label class="field"><span data-i18n="admin.ttl">Download link lifetime (hours)</span>
               <input id="sTtl" type="number" min="0.25" step="0.25"></label>
           </div>
           <div class="row">
-            <label class="field"><span>π → USD rate (for the ≈ price)</span><input id="sUsd" type="number" step="0.0001"></label>
-            <label class="field"><span>Auto-verify payments</span>
-              <select id="sAuto"><option value="on">On — check Horizon on every TXID</option>
-              <option value="off">Off — manual approval only</option></select></label>
+            <label class="field"><span data-i18n="admin.piusd">π → USD rate (for the ≈ price)</span><input id="sUsd" type="number" step="0.0001"></label>
+            <label class="field"><span data-i18n="admin.autoVerify">Auto-verify payments</span>
+              <select id="sAuto"><option value="on" data-i18n="admin.autoOn">On — check Horizon on every TXID</option>
+                <option value="off" data-i18n="admin.autoOff">Off — manual approval only</option></select></label>
           </div>
           <div class="row">
-            <label class="field"><span>Pro pack URL</span><input id="sPro"></label>
-            <label class="field"><span>Tip jar URL</span><input id="sSupport"></label>
+            <label class="field"><span data-i18n="admin.proUrl">Pro pack URL</span><input id="sPro"></label>
+            <label class="field"><span data-i18n="admin.tipUrl">Tip jar URL</span><input id="sSupport"></label>
           </div>
-          <label class="field"><span>Studio banner URL</span><input id="sStudio"></label>
-          <button class="btn primary" type="submit">Save settings</button>
-          <span class="ok hidden" id="setMsg">Saved</span>
+          <label class="field"><span data-i18n="admin.studioUrl">Studio banner URL</span><input id="sStudio"></label>
+          <button class="btn primary" type="submit" data-i18n="admin.saveSettings">Save settings</button>
+          <span class="ok hidden" id="setMsg" data-i18n="admin.saved">Saved</span>
         </form>
       </div>
       <div class="panel">
-        <h2>Where your money goes</h2>
-        <p class="lead">Payments arrive directly in the wallet above as Pi. This app never holds funds
+        <h2 data-i18n="admin.whereMoney">Where your money goes</h2>
+        <p class="lead" data-i18n="admin.whereMoneyBody">Payments arrive directly in the wallet above as Pi. This app never holds funds
           and never takes a cut — the only fee is whatever the Pi network charges for the transfer itself.</p>
       </div>
     </section>

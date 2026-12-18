@@ -241,3 +241,47 @@ footer { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 18px;
 
 /* ---------- delivery page ---------- */
 .delivery .panel { margin-top: 8px; }
+
+/* ---------- language switcher (🌐 KO / EN / JA / ZH / ES) ---------- */
+.langSwitch {
+  display: inline-flex; align-items: center; gap: 3px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(255, 255, 255, .03); padding: 3px 7px 3px 6px;
+}
+.langSwitch .globe { font-size: 12.5px; line-height: 1; margin-right: 2px; opacity: .9; }
+.langBtn {
+  border: 0; background: transparent; color: #8b90a6;
+  font: inherit; font-size: 11px; font-weight: 640; letter-spacing: .06em;
+  padding: 3px 5px; border-radius: 999px; cursor: pointer; text-decoration: none;
+  line-height: 1.35;
+}
+.langBtn:hover { color: var(--text); background: rgba(255, 255, 255, .06); text-decoration: none; }
+.langBtn.on { color: #dcd6ff; background: rgba(124, 92, 255, .22); }
+.deliveryTop { display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.deliveryTop .brand.small { margin-bottom: 0; }
+
+/* Long Korean / Japanese / Chinese strings need a little more room. */
+html[lang="ko"] body, html[lang="ja"] body, html[lang="zh"] body { word-break: keep-all; }
+html[lang="ko"] .btn, html[lang="ja"] .btn, html[lang="zh"] .btn { letter-spacing: 0; }
+
+/* ---------- live Pi rate (OKX, 60 s cache) ---------- */
+.badgeRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.badgeRow .feeBadge { margin-bottom: 0; }
+.rateBadge {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line-2); border-radius: 999px;
+  background: rgba(124, 92, 255, .10); color: #cfc6ff;
+  padding: 5px 12px; font-size: 12px; font-variant-numeric: tabular-nums;
+  font-family: inherit; cursor: help; white-space: nowrap;
+}
+.rateBadge.live { border-color: rgba(98, 210, 154, .38); background: rgba(98, 210, 154, .10); color: var(--green); }
+.rateBadge.live::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 0 3px rgba(98, 210, 154, .18);
+  animation: ratePulse 2.4s ease-in-out infinite;
+}
+@keyframes ratePulse { 50% { opacity: .35; } }
+.badge.live { background: rgba(124, 92, 255, .16); color: var(--violet-2); }
+.price small.usd { color: var(--muted); font-size: 11px; }
+.rateBadge[hidden] { display: none; }

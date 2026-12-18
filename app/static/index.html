@@ -13,35 +13,38 @@
   <header class="top">
     <div class="brand"><span class="mark">π</span><span id="storeName">ZeroFee Local Shop</span></div>
     <div class="topActions">
-      <a class="pill" id="proLink" href="#" target="_blank" rel="noopener">Pro theme &amp; webhook pack</a>
-      <a class="btn ghost" href="/admin">Seller dashboard</a>
+      <div class="langSwitch" id="langSwitch" role="group"><span class="globe" aria-hidden="true">🌐</span></div>
+      <a class="pill" id="proLink" href="#" target="_blank" rel="noopener" data-i18n="nav.pro">Pro theme &amp; webhook pack</a>
+      <a class="btn ghost" href="/admin" data-i18n="nav.dashboard">Seller dashboard</a>
     </div>
   </header>
 
   <section class="hero">
-    <div class="feeBadge" id="feeBadge">0% platform fee · runs on your own machine</div>
-    <h1 id="tagline">Digital goods, paid in Pi. No platform fee, no middleman.</h1>
-    <p id="heroSub">Every product below is delivered from this computer. Pay in Pi, paste the
+    <div class="badgeRow">
+      <div class="feeBadge" id="feeBadge" data-i18n="hero.badge">0% platform fee · runs on your own machine</div>
+      <span class="rateBadge" id="rateBadge" hidden></span>
+    </div>
+    <h1 id="tagline" data-i18n="hero.tagline">Digital goods, paid in Pi. No platform fee, no middleman.</h1>
+    <p id="heroSub" data-i18n="hero.sub">Every product below is delivered from this computer. Pay in Pi, paste the
       transaction hash, and a one-time download link is issued the moment the payment checks out.</p>
   </section>
 
   <div id="walletWarning" class="panel hidden">
-    <h2>The shop is not ready to take payments yet</h2>
-    <p class="lead">No Pi wallet address is set. Open the <a href="/admin">seller dashboard</a> and add
-      your public key — buyers then see the address and a QR code at checkout.</p>
+    <h2 data-i18n="warn.title">The shop is not ready to take payments yet</h2>
+    <p class="lead" id="warnBody"></p>
   </div>
 
   <section class="grid" id="products"></section>
 
   <footer>
     <div class="banner">
-      <p><strong>Studio Lim AI</strong> — AI shorts, promo reels and product visuals for your shop or channel.</p>
-      <a class="btn" id="studioLink" href="#" target="_blank" rel="noopener">Free 15-second sample</a>
+      <p data-i18n-html="banner.text"><strong>Studio Lim AI</strong> — AI shorts, promo reels and product visuals for your shop or channel.</p>
+      <a class="btn" id="studioLink" href="#" target="_blank" rel="noopener" data-i18n="banner.cta">Free 15-second sample</a>
     </div>
     <div class="footRow">
-      <span>Self-hosted · payments verified on Pi Horizon · no accounts, no tracking</span>
-      <span><a id="storeLink" href="#" target="_blank" rel="noopener">Store</a> ·
-        <a id="supportLink" href="#" target="_blank" rel="noopener">Tip the creator</a></span>
+      <span data-i18n="foot.tagline">Self-hosted · payments verified on Pi Horizon · no accounts, no tracking</span>
+      <span><a id="storeLink" href="#" target="_blank" rel="noopener" data-i18n="foot.store">Store</a> ·
+        <a id="supportLink" href="#" target="_blank" rel="noopener" data-i18n="foot.tip">Tip the creator</a></span>
     </div>
   </footer>
 </main>

@@ -13,6 +13,25 @@ it from an app listing in one click, but it runs anywhere Python runs.
 
 ## What it does
 
+**Languages**
+- The storefront, checkout, order page, dashboard and the server-rendered
+  download/error pages all speak **한국어, English, 日本語, 中文, Español**.
+- The first visit picks the language from the browser (`Accept-Language`) and
+  remembers it in a `zf_lang` cookie; the header switcher
+  **🌐 KO / EN / JA / ZH / ES** changes it instantly (and `?lang=ko` works as a
+  shareable link).
+
+**Live Pi price**
+- The shop pulls the **PI/USDT ticker from OKX** every 60 seconds and shows
+  `1 π ≈ $0.0508 · LIVE` on the storefront.
+- A product can be priced **in π (fixed)** or **in USD**: the dollar price stays
+  put and the π amount follows the market. Without a live price — or without
+  network access — the `PI_PRICE_USD` setting is used and the badge stops
+  claiming "LIVE", so buying never breaks.
+- Every order **snapshots the rate and the π amount for 15 minutes**, and the
+  payment check compares against that snapshot — a moving market never changes
+  what a buyer was told to send.
+
 **Storefront (buyer side)**
 - Product cards with π prices (and an optional ≈ USD tag) from your catalogue.
 - Checkout shows the exact amount, your wallet public key, a **QR code generated
@@ -24,15 +43,17 @@ it from an app listing in one click, but it runs anywhere Python runs.
 
 **Dashboard (seller side, `/admin`)**
 - Revenue in π (plus ≈ USD), paid/pending counts, downloads used, activity log.
-- Add products: title, description, π price, emoji, and either **upload a file**
-  or point at an **external URL** (Gumroad, Drive, Dropbox…).
+- Add products: title, description, pricing (fixed π, or USD converted at the
+  live rate), emoji, and either **upload a file** or point at an **external URL**
+  (Gumroad, Drive, Dropbox…).
 - Orders: every order with its ref, TXID and verification reason. Pending orders
   can be **approved by hand** or re-checked with a hash.
 - Settings: store name, wallet, network (mainnet/testnet), link lifetime, π→USD
   reference rate, auto-verify on/off, and the promo links.
 
 **Payments**
-- Prices are in **Pi**; the amount is fixed at order time.
+- Prices are in **Pi**; the amount is fixed at order time (and, for USD-priced
+  products, quoted from the live rate and held for 15 minutes).
 - Verification: `GET /transactions/{txid}` (success + memo) and
   `/transactions/{txid}/payments` (destination + amount) on
   `api.mainnet.minepi.com` or `api.testnet.minepi.com`. No key required.
@@ -98,8 +119,10 @@ visibility → Public*.
 
 ```bash
 python3 scripts/validate_api.py .      # authoritative SoloHost validator
-python3 scripts/verify_local.py        # end-to-end: storefront, checkout, delivery, dashboard
+python3 scripts/verify_local.py        # end-to-end: storefront, checkout, delivery, dashboard, 5 languages, live price
 python3 tests/test_shop.py             # unit tests (orders, tokens, expiry, auth)
+python3 tests/test_i18n.py             # languages: parity, placeholders, negotiation, page keys
+python3 tests/test_rates.py            # live rate cache, USD pricing, 15-minute order quotes
 ```
 
 `scripts/validate_api.py` is the official script from
@@ -112,9 +135,11 @@ same answer SoloHost gives at submit.
 
 | Item | Where |
 | --- | --- |
-| Product price | Set in π per product (dashboard) |
+| Product price | π per product, or USD converted at the live Pi rate (dashboard) |
 | Payment destination | Your Pi wallet public key (install form or dashboard) |
 | Platform fee | **None.** The app never touches the funds |
+| Price feed | OKX `PI-USDT` ticker, cached 60 s; `PI_PRICE_USD` is the fallback |
+| Quote | Each order freezes its rate + π amount for 15 minutes |
 | Proof of payment | TXID checked on Pi Horizon (memo + destination + amount) |
 | Delivery | `/download/<one-time token>`, single use, TTL configurable |
 | Fallback | Manual approval in the dashboard when a transfer cannot be matched |
@@ -124,11 +149,13 @@ can be matched even when several buyers pay the same amount.
 
 ## What leaves the machine
 
-- Nothing, by default. No analytics, no telemetry, no CDN, no web fonts; the QR
-  code is generated locally.
-- The **only** outbound request is the Horizon lookup when a buyer submits a
-  TXID (and only if auto-verify is on).
-- Session cookie is `HttpOnly`, signed with a secret generated on this machine.
+- No analytics, no telemetry, no CDN, no web fonts; the QR code is generated
+  locally and every string ships with the app.
+- Two outbound requests, both plain GETs: the **Horizon lookup** when a buyer
+  submits a TXID (only if auto-verify is on) and the **OKX ticker** every 60
+  seconds for the live Pi price (never with any of your data).
+- Session cookie is `HttpOnly`, signed with a secret generated on this machine;
+  the language cookie stores nothing but `ko`/`en`/`ja`/`zh`/`es`.
 
 ## Promotion hooks built in
 
@@ -144,17 +171,19 @@ The free shop carries three calm upgrade paths, all editable in the dashboard:
 - Payment is **send-then-paste-hash**: the app does not open the Pi Browser
   payment sheet itself (that needs the Pi SDK inside an approved Pi app).
 - No automated webhooks/Telegram notifications yet — the dashboard polls.
-- One seller per instance, SQLite storage, no multi-currency.
+- One seller per instance, SQLite storage, one payment currency (π).
 - Refunds are manual (delete the order, re-issue a link if needed).
 
 ## Layout
 
 ```
-app/server.py      HTTP routes, auth, delivery          (stdlib only)
-app/store.py       SQLite schema, catalogue, orders, tokens, settings
+app/server.py      HTTP routes, auth, delivery, language negotiation  (stdlib only)
+app/store.py       SQLite schema, catalogue, orders, tokens, settings, π conversion
+app/i18n.py        the ko/en/ja/zh/es string table (server + browser share it)
+app/rates.py       live Pi price: OKX ticker, 60 s cache, PI_PRICE_USD fallback
 app/pi.py          Horizon verification, QR, explorer links
-app/static/        storefront, checkout, order page, dashboard
-tests/             unit tests
+app/static/        storefront, checkout, order page, dashboard, i18n.js
+tests/             unit tests (shop, i18n, rates)
 scripts/           official validator + end-to-end verification
 evidence/          verification log from the last local run
 ```

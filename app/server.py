@@ -4,11 +4,18 @@ Public storefront + buyer flow + seller dashboard. Everything (products, orders,
 download tokens) lives in this machine's SQLite file; the only outbound request
 is the Pi Horizon lookup that verifies a payment hash.
 
+Language
+    Every page and message is available in ko / en / ja / zh / es. The request's
+    language comes from ?lang=, then the zf_lang cookie, then Accept-Language
+    (default English); /api/i18n hands the same table to the browser.
+
 Routes
     GET  /                               storefront
     GET  /order                          order / payment page
     GET  /admin                          seller dashboard
     GET  /health                         healthcheck
+    GET  /api/i18n                       the five-language string table
+    GET  /api/rate                       live π → USD rate (OKX, 60 s cache)
     GET  /api/store                      catalogue + public settings
     POST /api/orders                     create an order
     GET  /api/orders/{ref}?key=          order status + download link
@@ -37,7 +44,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
-from . import pi, store
+from . import i18n, pi, rates, store
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -69,14 +76,22 @@ def public_settings() -> Dict[str, Any]:
     }
 
 
-def public_product(p: Dict[str, Any]) -> Dict[str, Any]:
-    s = store.get_settings()
+def public_product(p: Dict[str, Any], rate_usd: float) -> Dict[str, Any]:
+    mode = p.get("price_mode") or "pi"
+    unit = store.price_in_pi(p, rate_usd)
+    if mode == "usd":
+        # The dollar price is what the seller set; the π figure moves with the rate.
+        usd = round(float(p.get("price_usd") or 0), 2)
+    else:
+        usd = store.usd_value(unit, rate_usd)
     return {
         "id": p["id"],
         "title": p["title"],
         "description": p["description"],
-        "price_pi": round(float(p["price_pi"]), 4),
-        "price_usd": store.usd_value(p["price_pi"], s.get("pi_usd", "0")),
+        "price_pi": unit,
+        "price_usd": usd,
+        "price_mode": mode,
+        "live": bool(rate_usd and mode == "usd"),
         "kind": p["kind"],
         "emoji": p["emoji"],
         "accent": p["accent"],
@@ -90,12 +105,18 @@ def order_payload(order: Dict[str, Any]) -> Dict[str, Any]:
     s = store.get_settings()
     token = store.latest_token(order["id"])
     wallet = s.get("wallet", "")
+    # An order keeps the rate it was quoted at; older orders fall back to the setting.
+    rate_usd = float(order.get("rate_usd") or s.get("pi_usd") or 0)
     payload: Dict[str, Any] = {
         "ref": order["ref"],
         "status": order["status"],
         "product": {"id": order["product_id"], "title": order["product_title"]},
         "amount_pi": order["amount_pi"],
-        "amount_usd": store.usd_value(order["amount_pi"], s.get("pi_usd", "0")),
+        "amount_usd": store.usd_value(order["amount_pi"], rate_usd),
+        "rate_usd": round(rate_usd, 6) or None,
+        "quote_expires_at": order.get("quote_expires_at"),
+        "quote_minutes": rates.QUOTE_MINUTES,
+        "price_mode": (store.get_product(order["product_id"]) or {}).get("price_mode", "pi"),
         "wallet": wallet,
         "memo": order["memo"],
         "network": s.get("horizon", "mainnet"),
@@ -113,14 +134,36 @@ def order_payload(order: Dict[str, Any]) -> Dict[str, Any]:
     return payload
 
 
-def delivery_page(title: str, body_html: str, settings: Dict[str, Any]) -> bytes:
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+def lang_switch_html(lang: str) -> str:
+    """🌐 KO / EN / JA / ZH / ES as plain links (this page is server-rendered)."""
+    links = []
+    for code in i18n.LANGS:
+        on = " on" if code == lang else ""
+        links.append(f'<a class="langBtn{on}" href="?lang={code}" hreflang="{code}" '
+                     f'lang="{code}" aria-current="{"true" if code == lang else "false"}">'
+                     f'{i18n.LABELS[code]}</a>')
+    return ('<nav class="langSwitch" aria-label="' + html.escape(i18n.t(lang, "nav.lang"))
+            + '"><span class="globe" aria-hidden="true">🌐</span>' + "".join(links) + "</nav>")
+
+
+def delivery_page(title: str, body_html: str, settings: Dict[str, Any],
+                  lang: str = i18n.DEFAULT_LANG, switcher: bool = True) -> bytes:
+    """A server-rendered page in the buyer's language.
+
+    ``switcher=False`` on the page shown *after* a one-time token was spent: its
+    language links would re-request the URL and look like a second use.
+    """
+    switch = lang_switch_html(lang) if switcher else ""
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title><link rel="stylesheet" href="/static/style.css"></head>
 <body class="delivery"><main class="shell narrow">
+<div class="deliveryTop">
 <div class="brand small"><span class="mark">π</span><span>{html.escape(settings.get("store_name", "ZeroFee Local Shop"))}</span></div>
+{switch}
+</div>
 {body_html}
-<p class="micro">Powered by ZeroFee Local Shop — self-hosted, no platform fee.</p>
+<p class="micro">{html.escape(i18n.t(lang, "dl.powered"))}</p>
 </main></body></html>""".encode("utf-8")
 
 
@@ -128,12 +171,44 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "ZeroFeeLocalShop/" + VERSION
     sys_version = ""
     protocol_version = "HTTP/1.1"
+    lang: str = i18n.DEFAULT_LANG
+    _cookies_out: list = []
+    query: Dict[str, str] = {}
 
     # ---------- plumbing ----------
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
         sys_stderr = __import__("sys").stderr
         sys_stderr.write("%s %s %s\n" % (
             time.strftime("%H:%M:%S"), self.command, urlparse(self.path).path))
+
+    # ---------- language ----------
+    def _begin(self, query: Optional[Dict[str, str]] = None) -> str:
+        """Resolve this request's language; remember an explicit ?lang= choice."""
+        query = query or {}
+        self.query = query
+        self._cookies_out = []
+        cookie_lang = self._cookies().get(i18n.COOKIE)
+        self.lang = i18n.resolve(query.get("lang"), cookie_lang,
+                                 self.headers.get("Accept-Language"))
+        wanted = i18n.normalize(query.get("lang"))
+        if wanted:
+            self._cookies_out.append(self._lang_cookie(wanted))
+        self._had_lang_cookie = bool(cookie_lang)
+        return self.lang
+
+    def _lang_cookie(self, code: str) -> str:
+        return (f"{i18n.COOKIE}={code}; Path=/; Max-Age={i18n.COOKIE_MAX_AGE}; "
+                "SameSite=Lax")
+
+    def _remember_lang(self) -> None:
+        """First visit to an HTML page: pin the detected language in a cookie so the
+        browser and the server-rendered pages agree."""
+        if not getattr(self, "_had_lang_cookie", False) and self.lang:
+            if not any(i18n.COOKIE + "=" in c for c in self._cookies_out):
+                self._cookies_out.append(self._lang_cookie(self.lang))
+
+    def _t(self, key: str, **vars: Any) -> str:
+        return i18n.t(self.lang, key, **vars)
 
     def _send(self, status: int, ctype: str, body: bytes,
               extra: Optional[Dict[str, str]] = None) -> None:
@@ -149,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         )
         for k, v in (extra or {}).items():
             self.send_header(k, v)
+        for c in getattr(self, "_cookies_out", []):
+            self.send_header("Set-Cookie", c)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -160,7 +237,10 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, "application/json; charset=utf-8", body, headers)
 
     def _err(self, status: int, code: str, message: str = "") -> None:
-        self._json({"ok": False, "error": code, "message": message or code}, status)
+        if not message:
+            key = "err." + code
+            message = self._t(key) if key in i18n.EN else code
+        self._json({"ok": False, "error": code, "message": message}, status)
 
     def _redirect(self, location: str) -> None:
         self._send(302, "text/plain; charset=utf-8", b"", {"Location": location})
@@ -230,8 +310,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urlparse(self.path)
             path, query = parsed.path, {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            self._begin(query)
 
             if path == "/health":
+                rate = rates.snapshot()
                 self._json({
                     "status": "ok",
                     "version": VERSION,
@@ -239,15 +321,35 @@ class Handler(BaseHTTPRequestHandler):
                     "products": len(store.list_products()),
                     "wallet_configured": bool(store.get_settings().get("wallet")),
                     "network": store.get_settings().get("horizon", "mainnet"),
+                    "pi_usd": rate["usd"],
+                    "rate_source": rate["source"],
+                    "rate_live": rate["live"],
+                    "features": ["i18n:ko,en,ja,zh,es", "live-rate:okx", "price-mode:pi,usd"],
+                })
+                return
+
+            if path == "/api/i18n":
+                self._json(i18n.browser_payload(), extra={
+                    "Cache-Control": "public, max-age=3600",
+                    "Content-Language": self.lang,
+                })
+                return
+
+            if path == "/api/rate":
+                self._json({"ok": True, "rate": rates.snapshot()}, extra={
+                    "Cache-Control": "no-store",
                 })
                 return
 
             if path == "/api/store":
                 s = public_settings()
+                rate = rates.snapshot()
                 self._json({
                     "ok": True,
                     "store": s,
-                    "products": [public_product(p) for p in store.list_products(active_only=True)],
+                    "rate": rate,
+                    "products": [public_product(p, rate["usd"]) for p in
+                                 store.list_products(active_only=True)],
                     "setup": {"wallet_configured": bool(s["wallet"])},
                 })
                 return
@@ -266,12 +368,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             if path in ("/", "/index.html"):
+                self._remember_lang()
                 self._static("index.html")
                 return
             if path in ("/admin", "/admin/"):
+                self._remember_lang()
                 self._static("admin.html")
                 return
             if path in ("/order", "/order/"):
+                self._remember_lang()
                 self._static("order.html")
                 return
             if path.startswith("/static/"):
@@ -290,41 +395,37 @@ class Handler(BaseHTTPRequestHandler):
         settings = store.get_settings()
         if not result.get("ok"):
             reason = result.get("reason", "unknown")
-            messages = {
-                "already_used": ("Link already used",
-                                 "<h1>This link has been used</h1><p>Download links work once. "
-                                 "Ask the seller for a new one if something went wrong.</p>"),
-                "expired": ("Link expired",
-                            "<h1>This link has expired</h1><p>The download window has closed. "
-                            "Ask the seller to re-issue it.</p>"),
-                "unknown": ("Unknown link",
-                            "<h1>Link not found</h1><p>Check the address, or contact the seller.</p>"),
-            }
-            title, body = messages.get(reason, messages["unknown"])
+            page = {"already_used": "used", "expired": "expired"}.get(reason, "unknown")
+            title = self._t(f"dl.{page}.title")
+            body = (f"<h1>{html.escape(title)}</h1>"
+                    f"<p>{html.escape(self._t(f'dl.{page}.body'))}</p>")
             self._send(410, "text/html; charset=utf-8",
-                       delivery_page(title, f"<section class='panel'>{body}</section>", settings))
+                       delivery_page(title, f"<section class='panel'>{body}</section>",
+                                     settings, self.lang))
             return
 
         product = result["product"]
         if product.get("kind") == "link" and product.get("link_url"):
             url = html.escape(product["link_url"])
             body = (
-                "<section class='panel'><h1>Your download</h1>"
+                f"<section class='panel'><h1>{html.escape(self._t('dl.yourDownload'))}</h1>"
                 f"<p class='lead'>{html.escape(product['title'])}</p>"
-                "<p>Your order is paid. The product is delivered on the creator's page — "
-                "open it now; this link will not open twice.</p>"
+                f"<p>{html.escape(self._t('dl.linkBody'))}</p>"
                 f"<a class='btn primary big' href='{url}' rel='noopener'>{url}</a>"
-                "<p class='micro'>Bookmark the destination page once it opens.</p></section>"
+                f"<p class='micro'>{html.escape(self._t('dl.bookmark'))}</p></section>"
             )
-            self._send(200, "text/html; charset=utf-8", delivery_page("Your download", body, settings))
+            self._send(200, "text/html; charset=utf-8",
+                       delivery_page(self._t("dl.yourDownload"), body, settings, self.lang,
+                                     switcher=False))
             return
 
         path = store.product_file(product["id"])
         if not path:
-            self._send(410, "text/html; charset=utf-8", delivery_page(
-                "File missing",
-                "<section class='panel'><h1>File missing</h1><p>The seller has not attached a "
-                "file to this product yet.</p></section>", settings))
+            title = self._t("dl.fileMissing.title")
+            body = (f"<section class='panel'><h1>{html.escape(title)}</h1>"
+                    f"<p>{html.escape(self._t('dl.fileMissing.body'))}</p></section>")
+            self._send(410, "text/html; charset=utf-8",
+                       delivery_page(title, body, settings, self.lang))
             return
 
         payload = path.read_bytes()
@@ -346,7 +447,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _write(self, method: str) -> None:
         try:
-            path = urlparse(self.path).path
+            parsed = urlparse(self.path)
+            path = parsed.path
+            self._begin({k: v[0] for k, v in parse_qs(parsed.query).items()})
 
             if path == "/api/orders" and method == "POST":
                 body = self._body()
@@ -381,8 +484,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/admin/overview" and method == "POST":
+                rate = rates.snapshot()
                 self._json({
                     "ok": True,
+                    "rate": rate,
                     "stats": store.stats(),
                     "settings": store.get_settings(),
                     "products": store.list_products(),
@@ -450,7 +555,8 @@ class Handler(BaseHTTPRequestHandler):
 
             self._err(404, "not_found")
         except ValueError as exc:
-            self._err(400, "bad_request", str(exc))
+            code = str(exc)
+            self._err(400, code if ("err." + code) in i18n.EN else "bad_request")
         except BrokenPipeError:
             pass
         except Exception:
@@ -460,21 +566,21 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- shop logic ----------
     def _create_order(self, body: Dict[str, Any]) -> None:
         settings = store.get_settings()
+        rate = rates.snapshot()
         product = store.get_product(str(body.get("product_id", "")))
-        if product and float(product["price_pi"]) > 0 and not settings.get("wallet"):
-            self._err(409, "no_wallet",
-                      "This shop has no Pi wallet configured yet, so it cannot take payment.")
+        unit = store.price_in_pi(product, rate["usd"]) if product else 0.0
+        if product and unit > 0 and not settings.get("wallet"):
+            self._err(409, "no_wallet")
             return
         try:
             order = store.create_order(
                 str(body.get("product_id", "")),
                 str(body.get("contact", "")),
                 str(body.get("txid", "")),
+                rate["usd"],
             )
         except ValueError as exc:
-            code = str(exc)
-            self._err(400, code, "This product is not available."
-                      if code == "product_unavailable" else code)
+            self._err(400, str(exc))
             return
 
         txid = (order.get("txid") or "").strip()
@@ -527,10 +633,14 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     host = os.environ.get("BIND_HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8080"))
+    # The live Pi price refreshes itself every minute in the background; the
+    # dashboard's π → USD setting is the fallback when OKX cannot be reached.
+    rates.start(lambda: float(store.get_settings().get("pi_usd") or 0))
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
     wallet = store.get_settings().get("wallet") or "(not set)"
     print(f"ZeroFee Local Shop {VERSION} on http://{host}:{port} — wallet: {wallet}", flush=True)
+    print(f"Pi rate: {rates.snapshot()['usd']} USD ({rates.snapshot()['source']})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -53,11 +53,14 @@ fields:
         label: Pi Testnet — try it with test Pi first
     help: Testnet is the safe place to rehearse the whole flow before going live.
   - name: PI_PRICE_USD
-    label: Pi price in USD (for the ≈ price tag)
+    label: Pi price in USD (fallback when OKX is offline)
     type: text
     default: "0.0504"
-    help: Used only to show an approximate dollar price next to π. Update it whenever you like.
-    env_comment: Reference rate; no price feed is called.
+    help: >-
+      The shop shows the live PI/USDT price from OKX and refreshes it every
+      minute. This value is only used when OKX cannot be reached, and as the
+      reference for products priced in USD before the first rate arrives.
+    env_comment: Fallback rate; the live rate comes from OKX.
   - name: CURRENCY_MODE
     label: Price display
     type: select

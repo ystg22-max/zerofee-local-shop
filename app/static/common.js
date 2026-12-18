@@ -1,5 +1,7 @@
 /* Shared helpers for ZeroFee Local Shop pages. */
+import { t, locale } from "/static/i18n.js";
 
+export { t };
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -21,17 +23,22 @@ export function when(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d)) return iso;
-  return d.toLocaleString(undefined, { month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit" });
+  try {
+    return d.toLocaleString(locale(), { month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    return d.toLocaleString(undefined, { month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit" });
+  }
 }
 
 export function left(iso) {
   if (!iso) return "";
   const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return "expired";
+  if (ms <= 0) return t("co.left.expired");
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return h > 0 ? t("co.left.hm", { h, m }) : t("co.left.m", { m });
 }
 
 export async function api(path, opts = {}) {
@@ -39,7 +46,7 @@ export async function api(path, opts = {}) {
   let data = null;
   try { data = await res.json(); } catch (e) { /* not json */ }
   if (res.status === 401) {
-    const err = new Error("unauthorized");
+    const err = new Error(t("err.unauthorized"));
     err.status = 401;
     throw err;
   }
@@ -54,34 +61,37 @@ export async function api(path, opts = {}) {
 }
 
 export function toast(msg, ms = 2200) {
-  let t = $("#toast");
-  if (!t) {
-    t = document.createElement("div");
-    t.id = "toast";
-    t.className = "toast";
-    document.body.appendChild(t);
+  let e = $("#toast");
+  if (!e) {
+    e = document.createElement("div");
+    e.id = "toast";
+    e.className = "toast";
+    document.body.appendChild(e);
   }
-  t.textContent = msg;
-  t.hidden = false;
-  clearTimeout(t._h);
-  t._h = setTimeout(() => { t.hidden = true; }, ms);
+  e.textContent = msg;
+  e.hidden = false;
+  clearTimeout(e._h);
+  e._h = setTimeout(() => { e.hidden = true; }, ms);
 }
 
-export async function copy(text, label = "Copied") {
+export async function copy(text, label) {
+  const ok = label || t("co.copied");
   try {
     await navigator.clipboard.writeText(text);
-    toast(label);
+    toast(ok);
   } catch (e) {
     const ta = document.createElement("textarea");
     ta.value = text;
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); toast(label); } catch (_) { toast("Copy failed"); }
+    try { document.execCommand("copy"); toast(ok); } catch (_) { toast(t("co.copyFailed")); }
     ta.remove();
   }
 }
 
 export function badge(status) {
   const map = { paid: "paid", pending: "pending", rejected: "rejected" };
-  return `<span class="badge ${map[status] || ""}">${esc(status)}</span>`;
+  const key = "co.badge." + status;
+  const label = map[status] ? t(key) : status;
+  return `<span class="badge ${map[status] || ""}">${esc(label === key ? status : label)}</span>`;
 }
