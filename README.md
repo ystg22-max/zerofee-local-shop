@@ -162,11 +162,11 @@ can be matched even when several buyers pay the same amount.
 The free shop carries three calm upgrade paths, all editable in the dashboard:
 
 - Header pill → **ZeroFee Local Shop — Pro Pack** (`PRO_PACK_URL`, default
-  https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack) — the $12
+  https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme) — the $12
   add-on kit: 220 multilingual product JSON templates, printable QR stand and
   80 mm receipt kit, promo banners & reel scripts, priority support.
-  Also on Ko-fi (https://ko-fi.com/s/f1a40d7551) and Itch.io
-  (https://studiolimai.itch.io/zerofee-local-shop-pro-pack).
+  Also on Ko-fi (https://ko-fi.com/s/f1a40d7551?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme) and Itch.io
+  (https://studiolimai.itch.io/zerofee-local-shop-pro-pack?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme).
 - Footer banner → **Studio Lim AI** AI shorts / promo reels (`STUDIO_URL`).
 - Footer → **tip the creator** (`SUPPORT_URL`, Ko-fi).
 
@@ -186,9 +186,9 @@ Everything the free app deliberately leaves out, bundled as a digital download:
   hashtag copy pack.
 - **Priority support guide** and a commercial single-shop license.
 
-Buy: Gumroad https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack ·
-Ko-fi https://ko-fi.com/s/f1a40d7551 ·
-Itch.io https://studiolimai.itch.io/zerofee-local-shop-pro-pack
+Buy: Gumroad https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme ·
+Ko-fi https://ko-fi.com/s/f1a40d7551?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme ·
+Itch.io https://studiolimai.itch.io/zerofee-local-shop-pro-pack?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme
 
 ## Known limits (things the Pro Pack or a later version covers)
 
