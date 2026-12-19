@@ -21,6 +21,9 @@ jobs:
           fetch-depth: 0
 
       # A broken build is caught here, before a multi-arch image is pushed.
+      - name: Install runtime dependencies
+        run: python3 -m pip install -r requirements.txt
+
       - name: Run the test suite
         run: |
           python3 tests/test_shop.py
