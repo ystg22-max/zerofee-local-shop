@@ -28,6 +28,8 @@ Routes
     POST /api/admin/products/{id}/delete remove a product
     POST /api/admin/orders/{id}/approve | reject | verify
     POST /api/admin/settings             store settings
+    GET  /api/admin/orders.csv           orders export (CSV, admin cookie)
+    POST /api/admin/notify/test          send a test order notification
 """
 
 from __future__ import annotations
@@ -44,11 +46,11 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
-from . import i18n, pi, rates, store
+from . import i18n, notify, pi, rates, store
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 STARTED = time.time()
 MAX_JSON = 64 * 1024
 MAX_UPLOAD = 200 * 1024 * 1024
@@ -324,7 +326,8 @@ class Handler(BaseHTTPRequestHandler):
                     "pi_usd": rate["usd"],
                     "rate_source": rate["source"],
                     "rate_live": rate["live"],
-                    "features": ["i18n:ko,en,ja,zh,es", "live-rate:okx", "price-mode:pi,usd"],
+                    "features": ["i18n:ko,en,ja,zh,es", "live-rate:okx", "price-mode:pi,usd",
+                                 "orders:csv", "notify:telegram,webhook", "settings:form-sync"],
                 })
                 return
 
@@ -352,6 +355,10 @@ class Handler(BaseHTTPRequestHandler):
                                  store.list_products(active_only=True)],
                     "setup": {"wallet_configured": bool(s["wallet"])},
                 })
+                return
+
+            if path == "/api/admin/orders.csv":
+                self._orders_csv()
                 return
 
             if re.fullmatch(r"/api/orders/[A-Za-z0-9\-]+", path):
@@ -389,6 +396,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             traceback.print_exc()
             self._err(500, "server_error")
+
+    def _orders_csv(self) -> None:
+        """Seller-only CSV export of every order (BOM so Excel reads UTF-8)."""
+        if not self._is_admin():
+            self._err(401, "unauthorized")
+            return
+        body = ("\ufeff" + store.export_orders_csv()).encode("utf-8")
+        self._send(200, "text/csv; charset=utf-8", body, {
+            "Content-Disposition": 'attachment; filename="zerofee-orders.csv"',
+            "Cache-Control": "no-store",
+        })
 
     def _download(self, token: str) -> None:
         result = store.redeem(token)
@@ -485,16 +503,22 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/admin/overview" and method == "POST":
                 rate = rates.snapshot()
+                stats = store.stats()
+                if rate.get("usd"):
+                    # Show revenue at the live rate, not only the fallback setting.
+                    stats["revenue_usd"] = store.usd_value(stats.get("revenue_pi", 0), rate["usd"])
+                settings = store.get_settings()
                 self._json({
                     "ok": True,
                     "rate": rate,
-                    "stats": store.stats(),
-                    "settings": store.get_settings(),
+                    "stats": stats,
+                    "settings": settings,
                     "products": store.list_products(),
                     "orders": store.list_orders(),
                     "events": store.events(),
                     "env": {
                         "password_set": bool(os.environ.get("ADMIN_PASSWORD")),
+                        "notify_configured": notify.is_configured(settings),
                     },
                 })
                 return
@@ -536,7 +560,10 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if action == "approve":
                     store.mark_paid(oid, order.get("txid") or "manual", "manual-approval")
-                    self._json({"ok": True, "order": order_payload(store.get_order_by_id(oid))})
+                    paid = store.get_order_by_id(oid) or order
+                    if float(paid.get("amount_pi") or 0) > 0:
+                        notify.order_paid_async(paid, store.get_settings(), log_event=store.add_event)
+                    self._json({"ok": True, "order": order_payload(paid)})
                 elif action == "reject":
                     body = self._body()
                     store.reject(oid, str(body.get("note", "")))
@@ -551,6 +578,17 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._body()
                 values = {k: v for k, v in body.items() if isinstance(v, (str, int, float))}
                 self._json({"ok": True, "settings": store.set_settings(values)})
+                return
+
+            if path == "/api/admin/notify/test" and method == "POST":
+                body = self._body()
+                # Test the values currently in the form, even before they are saved.
+                settings = dict(store.get_settings())
+                for key in ("telegram_token", "telegram_chat", "webhook_url"):
+                    if isinstance(body.get(key), str):
+                        settings[key] = body[key].strip()
+                result = notify.send_test(settings)
+                self._json(result, 200 if result.get("ok") else 400)
                 return
 
             self._err(404, "not_found")
@@ -604,6 +642,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         if result.get("ok") and order["status"] != "paid":
             store.mark_paid(order["id"], txid, result.get("reason", "ok"))
+            paid = store.get_order_by_id(order["id"]) or order
+            if float(paid.get("amount_pi") or 0) > 0:
+                notify.order_paid_async(paid, settings, log_event=store.add_event)
         elif not result.get("ok"):
             store.note_attempt(order["id"], txid, result.get("reason") or "unknown")
         return {

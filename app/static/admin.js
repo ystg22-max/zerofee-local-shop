@@ -231,6 +231,9 @@ function fillSettings(s) {
   $("#sPro").value = s.pro_url || "";
   $("#sSupport").value = s.support_url || "";
   $("#sStudio").value = s.studio_url || "";
+  $("#sTgToken").value = s.telegram_token || "";
+  $("#sTgChat").value = s.telegram_chat || "";
+  $("#sWebhook").value = s.webhook_url || "";
   pageTitle();
 }
 
@@ -250,6 +253,9 @@ async function submitSettings(e) {
         pro_url: $("#sPro").value.trim(),
         support_url: $("#sSupport").value.trim(),
         studio_url: $("#sStudio").value.trim(),
+        telegram_token: $("#sTgToken").value.trim(),
+        telegram_chat: $("#sTgChat").value.trim(),
+        webhook_url: $("#sWebhook").value.trim(),
       }),
     });
     $("#setMsg").classList.remove("hidden");
@@ -303,6 +309,40 @@ function boot() {
     togglePriceRows();
   };
   $("#setForm").addEventListener("submit", submitSettings);
+  $("#testNotify").onclick = async () => {
+    const btn = $("#testNotify");
+    const out = $("#notifyMsg");
+    btn.disabled = true;
+    out.className = "micro";
+    out.textContent = "…";
+    try {
+      const res = await fetch("/api/admin/notify/test", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          telegram_token: $("#sTgToken").value.trim(),
+          telegram_chat: $("#sTgChat").value.trim(),
+          webhook_url: $("#sWebhook").value.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        out.className = "micro ok";
+        out.textContent = t("admin.notifySent");
+        toast(t("admin.notifySent"));
+      } else if (data.reason === "not_configured") {
+        out.className = "micro err";
+        out.textContent = t("admin.notifyNotConfigured");
+      } else {
+        const bad = (data.results || []).filter((r) => !r.ok)
+          .map((r) => r.channel + " " + r.detail).join("; ");
+        out.className = "micro err";
+        out.textContent = t("admin.notifyFailed", { reason: bad || data.message || res.status });
+      }
+    } catch (err) {
+      out.className = "micro err";
+      out.textContent = t("admin.notifyFailed", { reason: err.message });
+    } finally { btn.disabled = false; }
+  };
 
   onLangChange(() => { if (state.ready) renderAll(); });
   if (state.ready) renderAll();

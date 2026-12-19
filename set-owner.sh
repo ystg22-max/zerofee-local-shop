@@ -26,7 +26,7 @@ owner, image = sys.argv[1], sys.argv[2]
 p = pathlib.Path("docker-compose.yml")
 text = p.read_text()
 text = re.sub(r"image: ghcr\.io/[^/]+/[^:\s]+:[^\s]+",
-              f"image: ghcr.io/{owner}/{image}:1.0.0", text, count=1)
+              f"image: ghcr.io/{owner}/{image}:1.0.1", text, count=1)
 p.write_text(text)
 print("image ->", re.search(r"image: (\S+)", text).group(1))
 

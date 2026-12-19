@@ -17,15 +17,18 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence"
 DATA = EVIDENCE / "data"
 PORT = os.environ.get("PORT", "8080")
+HOOK_PORT = int(PORT) + 1
 BASE = f"http://127.0.0.1:{PORT}"
 WALLET = "GBHALLDEMO0WALLET0KEY0FOR0LOCAL0CHECK0000000000000000000"
 
@@ -75,6 +78,38 @@ class Client:
             return status, {"raw": raw[:200].decode("utf-8", "ignore")}
 
 
+class MockHook(BaseHTTPRequestHandler):
+    """Stands in for the seller's webhook endpoint (Slack / Zapier / own server)."""
+
+    received: list = []
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length)
+        try:
+            body = json.loads(raw.decode("utf-8"))
+        except Exception:
+            body = {"raw": raw.decode("utf-8", "ignore")}
+        MockHook.received.append((self.path, body))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", "11")
+        self.end_headers()
+        self.wfile.write(b'{"ok":true}')
+
+    def log_message(self, *args):
+        pass
+
+
+def wait_for(predicate, timeout: float = 4.0) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if predicate():
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def wait_health(client: Client, tries: int = 60) -> bool:
     for _ in range(tries):
         try:
@@ -108,7 +143,10 @@ def main() -> int:
         "SUPPORT_URL": "https://ko-fi.com/studiolimai",
         "STUDIO_URL": "https://www.fiverr.com/s/p3lgwDR",
         "PI_OPERATOR": "limtaesun5",
+        "NOTIFY_WEBHOOK_URL": f"http://127.0.0.1:{HOOK_PORT}/hook",
     })
+    hook = ThreadingHTTPServer(("127.0.0.1", HOOK_PORT), MockHook)
+    threading.Thread(target=hook.serve_forever, daemon=True).start()
     log = open(EVIDENCE / "server.log", "w")
     proc = subprocess.Popen([sys.executable, "-u", "-m", "app.server"],
                             cwd=str(ROOT), env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -388,6 +426,54 @@ def main() -> int:
         check("health still ok after the priced order", health3.get("status"), "ok")
 
         say("")
+        say("== v1.0.1: version, orders CSV, notification webhook ==")
+        status, health4 = buyer.json("GET", "/health")
+        check("health reports version 1.0.1", health4.get("version"), "1.0.1")
+        check("health lists the v1.0.1 features",
+              "orders:csv" in (health4.get("features") or [])
+              and "notify:telegram,webhook" in (health4.get("features") or []),
+              str(health4.get("features")))
+
+        status, raw, hdrs = admin.call("GET", "/api/admin/orders.csv")
+        csv_text = raw.decode("utf-8-sig", "ignore")
+        check("admin downloads the orders CSV",
+              status == 200 and csv_text.startswith("ref,created_at,status"), f"({status}) {csv_text[:80]}")
+        check("CSV is sent as an attachment",
+              "attachment" in hdrs.get("Content-Disposition", ""), hdrs.get("Content-Disposition", ""))
+        check("CSV starts with a UTF-8 BOM for Excel", raw[:3] == b"\xef\xbb\xbf")
+        check("CSV contains the approved order", o2["ref"] in csv_text)
+        status, _, _ = buyer.call("GET", "/api/admin/orders.csv")
+        check("a buyer cannot export orders (401)", status == 401, f"({status})")
+
+        got = wait_for(lambda: any(b.get("event") == "order_paid" for _, b in MockHook.received))
+        check("the paid order fired the webhook", got, str(MockHook.received)[:200])
+        hits = [b for _, b in MockHook.received if b.get("event") == "order_paid"]
+        check("webhook carries the order ref", bool(hits) and hits[0].get("ref") == o2["ref"], str(hits[:1]))
+        check("webhook carries the π amount",
+              bool(hits) and hits[0].get("amount_pi") == 180.0, str(hits[:1]))
+
+        status, tested = admin.json("POST", "/api/admin/notify/test",
+                                    {"webhook_url": f"http://127.0.0.1:{HOOK_PORT}/hook"})
+        check("test notification button works", status == 200 and tested.get("ok") is True, str(tested)[:160])
+        check("test message reached the webhook",
+              wait_for(lambda: any(b.get("ref") == "ZF-TEST" for _, b in MockHook.received)))
+        status, off = admin.json("POST", "/api/admin/notify/test",
+                                 {"webhook_url": "", "telegram_token": "", "telegram_chat": ""})
+        check("a test with no channel is refused (400)",
+              status == 400 and off.get("reason") == "not_configured", str(off)[:120])
+
+        status, ov = admin.json("POST", "/api/admin/overview")
+        check("overview sees the webhook from the install form",
+              ov.get("env", {}).get("notify_configured") is True, str(ov.get("env")))
+        live_usd = float(ov.get("rate", {}).get("usd") or 0)
+        check("revenue USD follows the live rate",
+              ov["stats"]["revenue_usd"], round(float(ov["stats"]["revenue_pi"]) * live_usd, 2))
+        status, raw, _ = admin.call("GET", "/admin")
+        admin_html = raw.decode("utf-8", "ignore")
+        check("dashboard ships the notification form",
+              'id="sWebhook"' in admin_html and 'id="sTgToken"' in admin_html and 'id="exportCsv"' in admin_html)
+
+        say("")
         say("== server log (method + path only) ==")
         tail = (EVIDENCE / "server.log").read_text(encoding="utf-8", errors="ignore").splitlines()[-6:]
         for line in tail:
@@ -400,6 +486,8 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             proc.kill()
         log.close()
+        hook.shutdown()
+        hook.server_close()
 
     say("")
     if failures:

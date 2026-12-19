@@ -47,9 +47,16 @@ it from an app listing in one click, but it runs anywhere Python runs.
   live rate), emoji, and either **upload a file** or point at an **external URL**
   (Gumroad, Drive, Dropbox…).
 - Orders: every order with its ref, TXID and verification reason. Pending orders
-  can be **approved by hand** or re-checked with a hash.
+  can be **approved by hand** or re-checked with a hash. **Download orders (CSV)**
+  exports the whole ledger for spreadsheets (UTF-8 BOM for Excel, formula-safe).
+- **Order notifications (optional)**: a paid order messages you on **Telegram**
+  (bot token + chat ID) and/or a **webhook URL** (Slack incoming webhook,
+  Zapier / Make / n8n, your own endpoint) with the ref, product, π + ≈USD amount
+  and TXID. Off while both channels are empty; a *Send test* button checks it.
 - Settings: store name, wallet, network (mainnet/testnet), link lifetime, π→USD
-  reference rate, auto-verify on/off, and the promo links.
+  reference rate, auto-verify on/off, the promo links, and the notification
+  channels. Dashboard edits survive restarts: an install-form value is applied
+  only when it is new or edited in SoloHost (v1.0.1).
 
 **Payments**
 - Prices are in **Pi**; the amount is fixed at order time (and, for USD-priced
@@ -70,7 +77,7 @@ your own.
 ## Install on Pi Desktop (SoloHost)
 
 1. Push this folder to a GitHub repo (see *Build the image*), let the workflow
-   publish `ghcr.io/<you>/zerofee-local-shop:1.0.0`, and make the package public.
+   publish `ghcr.io/<you>/zerofee-local-shop:1.0.1`, and make the package public.
 2. Run `./set-owner.sh <your-github-name>` — it rewrites the image path in
    `docker-compose.yml` and re-runs the validator.
 3. In SoloHost: **new app** → paste `docker-compose.yml` into one field and
@@ -107,9 +114,12 @@ copying `/data`.
 
 ## Build the image
 
-`.github/workflows/docker-publish.yml` builds linux/amd64 + arm64 and pushes
-`ghcr.io/<owner>/zerofee-local-shop` with `1.0.0`, `latest` and `sha-` tags,
-then smoke-tests the image (`/health`, `/`, `/api/store`).
+`.github/workflows/docker-publish.yml` runs the unit tests, reads the version
+from `app/server.py` (`VERSION`), builds linux/amd64 + arm64 and pushes
+`ghcr.io/<owner>/zerofee-local-shop` with the version (`1.0.1`), `1.0`,
+`latest` and `sha-` tags, then smoke-tests the image (`/health` — including the
+version match — `/`, `/api/store`). Bumping `VERSION` is all the next release
+needs: the workflow no longer hard-codes a tag on `main`.
 
 GHCR packages start **private**; SoloHost installs are pull-only, so make it
 public once: *Profile → Packages → zerofee-local-shop → Settings → Change
@@ -119,10 +129,11 @@ visibility → Public*.
 
 ```bash
 python3 scripts/validate_api.py .      # authoritative SoloHost validator
-python3 scripts/verify_local.py        # end-to-end: storefront, checkout, delivery, dashboard, 5 languages, live price
-python3 tests/test_shop.py             # unit tests (orders, tokens, expiry, auth)
+python3 scripts/verify_local.py        # end-to-end: storefront, checkout, delivery, dashboard, 5 languages, live price, CSV, notifications
+python3 tests/test_shop.py             # unit tests (orders, tokens, expiry, auth, install-form sync, CSV)
 python3 tests/test_i18n.py             # languages: parity, placeholders, negotiation, page keys
 python3 tests/test_rates.py            # live rate cache, USD pricing, 15-minute order quotes
+python3 tests/test_notify.py           # Telegram/webhook payloads + delivery to a local mock
 ```
 
 `scripts/validate_api.py` is the official script from
@@ -151,9 +162,12 @@ can be matched even when several buyers pay the same amount.
 
 - No analytics, no telemetry, no CDN, no web fonts; the QR code is generated
   locally and every string ships with the app.
-- Two outbound requests, both plain GETs: the **Horizon lookup** when a buyer
-  submits a TXID (only if auto-verify is on) and the **OKX ticker** every 60
-  seconds for the live Pi price (never with any of your data).
+- Two outbound requests by default, both plain GETs: the **Horizon lookup** when
+  a buyer submits a TXID (only if auto-verify is on) and the **OKX ticker** every
+  60 seconds for the live Pi price (never with any of your data).
+- If you turn on order notifications, one HTTPS POST per paid order goes to your
+  Telegram bot and/or your webhook URL — only then. Nothing else leaves the
+  machine.
 - Session cookie is `HttpOnly`, signed with a secret generated on this machine;
   the language cookie stores nothing but `ko`/`en`/`ja`/`zh`/`es`.
 
@@ -190,11 +204,27 @@ Buy: Gumroad https://studiolimai.gumroad.com/l/zerofee-local-shop-pro-pack?utm_s
 Ko-fi https://ko-fi.com/s/f1a40d7551?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme ·
 Itch.io https://studiolimai.itch.io/zerofee-local-shop-pro-pack?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_launch&utm_content=zerofee_readme
 
+## What's new in v1.0.1
+
+- **Order notifications** — Telegram bot (token + chat ID) and/or a JSON webhook
+  on every paid order, with a *Send test* button in Settings; failures land in
+  the activity log without the token.
+- **Orders CSV export** — `GET /api/admin/orders.csv` (seller only), UTF-8 BOM,
+  spreadsheet-formula-safe buyer fields.
+- **Dashboard edits stick** — the SoloHost install form now seeds a setting only
+  when it is new or changed there; a name/wallet/link edited in the dashboard
+  is no longer overwritten on the next restart.
+- **Revenue ≈ USD follows the live rate** instead of the fallback setting.
+- **CI hardened** — tests run before the image build; image tags (`1.0.1`,
+  `1.0`, `latest`, `sha-…`) are read from `app/server.py` VERSION; the smoke
+  test asserts the image reports that version and the short-sha tag it pulls.
+
 ## Known limits (things the Pro Pack or a later version covers)
 
 - Payment is **send-then-paste-hash**: the app does not open the Pi Browser
   payment sheet itself (that needs the Pi SDK inside an approved Pi app).
-- No automated webhooks/Telegram notifications yet — the dashboard polls.
+- Notifications fire on *paid* orders only — a pending order from a buyer who
+  has not submitted a TXID yet does not ping you.
 - One seller per instance, SQLite storage, one payment currency (π).
 - Refunds are manual (delete the order, re-issue a link if needed).
 
@@ -206,8 +236,9 @@ app/store.py       SQLite schema, catalogue, orders, tokens, settings, π conver
 app/i18n.py        the ko/en/ja/zh/es string table (server + browser share it)
 app/rates.py       live Pi price: OKX ticker, 60 s cache, PI_PRICE_USD fallback
 app/pi.py          Horizon verification, QR, explorer links
+app/notify.py      optional paid-order alerts: Telegram bot + JSON webhook
 app/static/        storefront, checkout, order page, dashboard, i18n.js
-tests/             unit tests (shop, i18n, rates)
+tests/             unit tests (shop, i18n, rates, notify)
 scripts/           official validator + end-to-end verification
 evidence/          verification log from the last local run
 ```

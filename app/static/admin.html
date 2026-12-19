@@ -111,6 +111,8 @@
         <h2 data-i18n="admin.orders">Orders</h2>
         <p class="lead" data-i18n="admin.ordersLead">Payment is verified on Pi Horizon automatically. If the buyer's transfer
           cannot be matched (wrong memo, offline node), approve it here by hand.</p>
+        <p><a class="btn small ghost" id="exportCsv" href="/api/admin/orders.csv" download
+              data-i18n="admin.exportCsv">Download orders (CSV)</a></p>
         <table><thead><tr><th data-i18n="admin.col.ref">Ref</th><th data-i18n="admin.col.product">Product</th>
             <th class="tRight" data-i18n="admin.col.pi">π</th><th data-i18n="admin.col.status">Status</th>
             <th>TXID</th><th data-i18n="admin.col.when">When</th><th></th></tr></thead>
@@ -147,6 +149,18 @@
             <label class="field"><span data-i18n="admin.tipUrl">Tip jar URL</span><input id="sSupport"></label>
           </div>
           <label class="field"><span data-i18n="admin.studioUrl">Studio banner URL</span><input id="sStudio"></label>
+          <h3 class="subHead" data-i18n="admin.notify">Order notifications (optional)</h3>
+          <p class="micro" data-i18n="admin.notifyHint">Get a message the moment a paid order is verified. Leave both channels empty to turn this off.</p>
+          <div class="row">
+            <label class="field"><span data-i18n="admin.tgToken">Telegram bot token</span>
+              <input id="sTgToken" class="mono" autocomplete="off" placeholder="123456:ABC…"></label>
+            <label class="field"><span data-i18n="admin.tgChat">Telegram chat ID</span>
+              <input id="sTgChat" class="mono" autocomplete="off" placeholder="-1001234567890"></label>
+          </div>
+          <label class="field"><span data-i18n="admin.webhook">Webhook URL (Slack, Zapier, Make…)</span>
+            <input id="sWebhook" class="mono" autocomplete="off" placeholder="https://…"></label>
+          <button class="btn ghost" type="button" id="testNotify" data-i18n="admin.notifyTest">Send test</button>
+          <span class="micro" id="notifyMsg"></span>
           <button class="btn primary" type="submit" data-i18n="admin.saveSettings">Save settings</button>
           <span class="ok hidden" id="setMsg" data-i18n="admin.saved">Saved</span>
         </form>

@@ -37,8 +37,13 @@ DEFAULTS: Dict[str, str] = {
     "support_url": "https://ko-fi.com/studiolimai",
     "studio_url": "https://www.fiverr.com/s/p3lgwDR",
     "operator": "",
+    # Optional order notifications (off while empty) — see app/notify.py.
+    "telegram_token": "",
+    "telegram_chat": "",
+    "webhook_url": "",
 }
 MASKED_WALLET = "G..."  # only used for validation messages
+ENV_SEEN = "env_seen:"  # settings prefix: the install-form value last applied
 
 
 # --------------------------------------------------------------------------
@@ -165,8 +170,23 @@ def _env_default(key: str, env_name: str) -> Optional[str]:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+def _put_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute("INSERT INTO settings(key,value) VALUES(?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
 def apply_env_defaults() -> None:
-    """The install form (environment) seeds settings the operator has not edited."""
+    """The install form (environment) seeds settings without undoing dashboard edits.
+
+    v1.0.0 overwrote the install-time settings on every start, so a change saved
+    in the dashboard (store name, wallet, promo links…) silently went back to
+    the .env value after a container restart. v1.0.1 remembers, per key, the
+    value the install form last sent (``env_seen:<key>``):
+
+      * first start, empty value, or untouched default -> the form value applies
+      * the form value did not change                   -> the dashboard value stays
+      * the seller edits the form in SoloHost           -> the new value applies
+    """
     mapping = {
         "store_name": "STORE_NAME",
         "wallet": "PI_WALLET_ADDRESS",
@@ -179,6 +199,9 @@ def apply_env_defaults() -> None:
         "support_url": "SUPPORT_URL",
         "studio_url": "STUDIO_URL",
         "operator": "PI_OPERATOR",
+        "telegram_token": "TELEGRAM_BOT_TOKEN",
+        "telegram_chat": "TELEGRAM_CHAT_ID",
+        "webhook_url": "NOTIFY_WEBHOOK_URL",
     }
     with _connect() as conn:
         for key, env_name in mapping.items():
@@ -186,14 +209,23 @@ def apply_env_defaults() -> None:
             if value is None:
                 continue
             current = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-            if not current or not current["value"] or key in ("store_name", "wallet", "horizon",
-                                                              "ttl_hours", "pi_usd", "pro_url",
-                                                              "support_url", "studio_url"):
-                # Environment wins for install-time settings; the dashboard can
-                # still override them afterwards (stored value is replaced).
-                conn.execute("INSERT INTO settings(key,value) VALUES(?,?) "
-                             "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                             (key, value))
+            seen_row = conn.execute("SELECT value FROM settings WHERE key=?",
+                                    (ENV_SEEN + key,)).fetchone()
+            seen = seen_row["value"] if seen_row else None
+            has_value = bool(current and current["value"])
+            untouched = (not has_value) or (current["value"] == DEFAULTS.get(key))
+            if seen is None:
+                # First start with this database (or an upgrade from 1.0.0).
+                # Fill pristine/empty settings; keep anything the dashboard changed.
+                if untouched:
+                    _put_setting(conn, key, value)
+            elif seen != value:
+                # The seller edited the install form -> the new form value wins.
+                _put_setting(conn, key, value)
+            elif not has_value:
+                _put_setting(conn, key, value)
+            if seen != value:
+                _put_setting(conn, ENV_SEEN + key, value)
 
 
 def _seed(conn: sqlite3.Connection) -> None:
@@ -258,7 +290,7 @@ def _seed(conn: sqlite3.Connection) -> None:
 def get_settings() -> Dict[str, str]:
     with _connect() as conn:
         rows = conn.execute("SELECT key, value FROM settings").fetchall()
-    return {r["key"]: r["value"] for r in rows}
+    return {r["key"]: r["value"] for r in rows if not r["key"].startswith(ENV_SEEN)}
 
 
 def set_settings(values: Dict[str, Any]) -> Dict[str, str]:
@@ -584,6 +616,46 @@ def _event(kind: str, detail: str = "") -> None:
     with _connect() as conn:
         conn.execute("INSERT INTO events(at, kind, detail) VALUES(?,?,?)",
                      (iso(now()), kind, detail[:300]))
+
+
+def add_event(kind: str, detail: str = "") -> None:
+    """Public alias so other modules (e.g. notifications) can log to Activity."""
+    _event(kind, detail)
+
+
+def _csv_safe(value: Any) -> str:
+    """Stop spreadsheet formula injection from buyer-supplied fields."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+def export_orders_csv(limit: int = 1000) -> str:
+    """Every order as a spreadsheet-friendly CSV (header row first)."""
+    import csv
+    import io
+
+    settings = get_settings()
+    fallback_rate = float(settings.get("pi_usd") or 0)
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["ref", "created_at", "status", "product", "amount_pi", "rate_usd",
+                     "amount_usd", "txid", "buyer_contact", "paid_at", "verify_reason", "memo"])
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    for r in rows:
+        rate = float(r["rate_usd"] or fallback_rate or 0)
+        writer.writerow([
+            _csv_safe(r["ref"]), r["created_at"] or "", r["status"] or "",
+            _csv_safe(r["product_title"]), round(float(r["amount_pi"] or 0), 4),
+            round(rate, 6) if rate else "",
+            round(usd_value(r["amount_pi"] or 0, rate), 2) if rate else "",
+            _csv_safe(r["txid"]), _csv_safe(r["buyer_contact"]), r["paid_at"] or "",
+            _csv_safe(r["verify_reason"]), _csv_safe(r["memo"]),
+        ])
+    return out.getvalue()
 
 
 def events(limit: int = 40) -> List[Dict[str, Any]]:

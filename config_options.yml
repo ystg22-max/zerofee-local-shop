@@ -106,3 +106,28 @@ fields:
     type: text
     default: "https://www.fiverr.com/s/p3lgwDR"
     help: The footer banner — AI shorts and promo reels.
+  - name: TELEGRAM_BOT_TOKEN
+    label: Telegram bot token (optional — order alerts)
+    type: text
+    default: ""
+    help: >-
+      With a chat ID below, the bot messages you the moment a paid order is
+      verified. Leave empty to turn alerts off. Can also be changed later in
+      the dashboard.
+    env_comment: Optional Telegram bot token for paid-order alerts.
+  - name: TELEGRAM_CHAT_ID
+    label: Telegram chat ID (optional)
+    type: text
+    default: ""
+    help: >-
+      Your personal chat ID (or a group ID starting with -100). Ask @userinfobot
+      or call the bot's getUpdates API to find it.
+    env_comment: Optional Telegram chat that receives paid-order alerts.
+  - name: NOTIFY_WEBHOOK_URL
+    label: Order webhook URL (optional)
+    type: text
+    default: ""
+    help: >-
+      A Slack incoming webhook, Zapier / Make / n8n hook or your own endpoint.
+      It receives a JSON POST on every paid order. Leave empty to turn off.
+    env_comment: Optional JSON webhook for paid-order alerts.

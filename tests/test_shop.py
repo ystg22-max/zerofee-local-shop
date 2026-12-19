@@ -120,6 +120,50 @@ def test_pi_verification_offline_safety():
     truthy("explorer url", url.startswith("https://blockexplorer.minepi.com/"))
 
 
+def test_install_form_and_dashboard_coexist():
+    print("install form (env) and dashboard edits coexist (v1.0.1)")
+    os.environ["STORE_NAME"] = "Form Shop v1"
+    os.environ["PRO_PACK_URL"] = "https://example.com/pro-v1"
+    try:
+        store.apply_env_defaults()
+        s = store.get_settings()
+        check("first start applies the form name", s["store_name"], "Form Shop v1")
+        check("first start applies the form link", s["pro_url"], "https://example.com/pro-v1")
+
+        store.set_settings({"store_name": "Dashboard Shop", "pro_url": "https://example.com/dash"})
+        store.apply_env_defaults()  # simulated container restart with the same .env
+        s = store.get_settings()
+        check("restart keeps the dashboard name", s["store_name"], "Dashboard Shop")
+        check("restart keeps the dashboard link", s["pro_url"], "https://example.com/dash")
+
+        os.environ["STORE_NAME"] = "Form Shop v2"  # seller edits the install form
+        store.apply_env_defaults()
+        s = store.get_settings()
+        check("a changed install-form value is applied", s["store_name"], "Form Shop v2")
+        check("an unchanged form field leaves the link alone", s["pro_url"], "https://example.com/dash")
+        check("bookkeeping keys stay hidden", [k for k in s if k.startswith("env_seen:")], [])
+    finally:
+        os.environ.pop("STORE_NAME", None)
+        os.environ.pop("PRO_PACK_URL", None)
+
+
+def test_orders_csv_export():
+    print("orders CSV export (v1.0.1)")
+    order = store.create_order("bgm-pack-01", '=HYPERLINK("http://evil")')
+    store.mark_paid(order["id"], "c" * 64, "ok")
+    lines = store.export_orders_csv().strip().splitlines()
+    check("header columns", lines[0].split(",")[:6],
+          ["ref", "created_at", "status", "product", "amount_pi", "rate_usd"])
+    mine = [ln for ln in lines if order["ref"] in ln]
+    check("the order is exported once", len(mine), 1)
+    row = mine[0]
+    truthy("amount is exported", ",180.0," in row, row)
+    truthy("paid status is exported", ",paid," in row, row)
+    truthy("spreadsheet formula is neutralised", "'=HYPERLINK" in row, row)
+    expected_usd = round(180 * float(store.get_settings()["pi_usd"]), 2)
+    truthy("market value is included", f",{expected_usd}," in row, row)
+
+
 def test_admin_password():
     print("admin password")
     truthy("correct password accepted", store.password_ok("test-password"))
@@ -132,7 +176,8 @@ def test_admin_password():
 def main():
     for fn in (test_catalogue, test_free_order, test_paid_order_and_manual_approval,
                test_expiry, test_settings, test_pi_verification_offline_safety,
-               test_admin_password):
+               test_admin_password, test_install_form_and_dashboard_coexist,
+               test_orders_csv_export):
         fn()
     print()
     if failures:

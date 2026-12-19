@@ -8,7 +8,7 @@
 services:
   shop:
     # Pinned public image, built by .github/workflows/docker-publish.yml
-    image: ghcr.io/ystg22-max/zerofee-local-shop:1.0.0
+    image: ghcr.io/ystg22-max/zerofee-local-shop:1.0.1
     restart: unless-stopped
     labels:
       # Required: tells Pi Desktop which service to surface and embed.
@@ -30,6 +30,9 @@ services:
       SUPPORT_URL: '${SUPPORT_URL}'
       STUDIO_URL: '${STUDIO_URL}'
       PI_OPERATOR: '${PI_OPERATOR}'
+      TELEGRAM_BOT_TOKEN: '${TELEGRAM_BOT_TOKEN}'
+      TELEGRAM_CHAT_ID: '${TELEGRAM_CHAT_ID}'
+      NOTIFY_WEBHOOK_URL: '${NOTIFY_WEBHOOK_URL}'
     volumes:
       # Products, orders and download tokens survive restarts and reinstalls.
       - shop_data:/data

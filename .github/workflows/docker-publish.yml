@@ -17,6 +17,26 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A broken build is caught here, before a multi-arch image is pushed.
+      - name: Run the test suite
+        run: |
+          python3 tests/test_shop.py
+          python3 tests/test_i18n.py
+          python3 tests/test_rates.py
+          python3 tests/test_notify.py
+
+      # The image tags come from app/server.py VERSION, so a version bump is the
+      # only thing to change for the next release (v1.0.0 hard-coded 1.0.0 here).
+      - name: Read the app version
+        id: version
+        run: |
+          VERSION=$(python3 -c "import re;print(re.search(r'^VERSION = \"([^\"]+)\"', open('app/server.py', encoding='utf-8').read(), re.M).group(1))")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "minor=${VERSION%.*}" >> "$GITHUB_OUTPUT"
+          echo "App version: $VERSION"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -36,7 +56,8 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=1.0.0,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=${{ steps.version.outputs.version }},enable={{is_default_branch}}
+            type=raw,value=${{ steps.version.outputs.minor }},enable={{is_default_branch}}
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
@@ -52,7 +73,12 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Smoke test the image (shop + admin + order flow)
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # metadata-action publishes the 7-character sha tag, never the full SHA
+          # (the v1.0.0 smoke test pulled sha-${{ github.sha }} and failed with
+          # "not found" — keep this short form).
           docker run -d --name shop-check -p 18772:8080 \
             -e ADMIN_PASSWORD=check-only -e STORE_NAME="Check Shop" \
             -e PI_WALLET_ADDRESS="" -e AUTO_VERIFY=on \
@@ -63,6 +89,9 @@ jobs:
           done
           cat /tmp/health.json
           grep -q '"status": "ok"' /tmp/health.json || { docker logs shop-check; exit 1; }
+          grep -q "\"version\": \"$APP_VERSION\"" /tmp/health.json \
+            || { echo "image version does not match app/server.py ($APP_VERSION)"; docker logs shop-check; exit 1; }
+          grep -q '"orders:csv"' /tmp/health.json || { echo "v1.0.1 features missing from the image"; exit 1; }
           curl -fsS http://127.0.0.1:18772/ | grep -qi "ZeroFee\|Check Shop"
           curl -fsS http://127.0.0.1:18772/api/store | grep -q '"ok": true'
           docker rm -f shop-check
@@ -72,5 +101,6 @@ jobs:
       # -> Change visibility -> Public.
       - name: Reminder
         run: |
+          echo "Published ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }} and :latest"
           echo "Make the package public before publishing the SoloHost app:"
           echo "  https://github.com/users/${{ github.repository_owner }}/packages/container/${{ env.IMAGE_NAME }}/settings"
