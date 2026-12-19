@@ -9,6 +9,8 @@ automatically. Your bank, your files, your rules.
 Built as a **SoloHost app** for Pi Desktop, so any Pi node operator can install
 it from an app listing in one click, but it runs anywhere Python runs.
 
+**Latest release: [v1.0.1](https://github.com/ystg22-max/zerofee-local-shop/releases/tag/v1.0.1?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_v101_20261219&utm_content=zerofee_readme_release)** — order notifications (Telegram / webhook), orders CSV export, dashboard settings that survive a restart. Image: `ghcr.io/ystg22-max/zerofee-local-shop:1.0.1` (amd64 + arm64). Sister app: [PiNode Guard](https://github.com/ystg22-max/pinode-guard?utm_source=github&utm_medium=readme&utm_campaign=zerofee_pinode_v101_20261219&utm_content=zerofee_readme_sister).
+
 ---
 
 ## What it does
